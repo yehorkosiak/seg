@@ -1,0 +1,36 @@
+# Environment variables
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.venv/
+
+# Models (exclude working YOLOE models)
+models/*.pth
+models/sam_*.pth
+!models/yoloe-v8s-seg.pt
+!models/yoloe-v8s-seg-pf.pt
+yolov8*.pt
+
+# Output (keep structure)
+output/*
+!output/.gitkeep
+results/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
