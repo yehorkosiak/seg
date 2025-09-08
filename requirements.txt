@@ -17,6 +17,9 @@ tqdm>=4.65.0
 pyyaml>=6.0
 requests>=2.31.0
 
+# Web interface
+flask>=3.0.0
+
 # Optional: Acceleration
 # accelerate>=0.20.0  # For faster model loading
 # onnxruntime-gpu>=1.15.0  # For ONNX inference

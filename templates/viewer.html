@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLOE Detection Results</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a0a;
+            color: white;
+            overflow-x: hidden;
+        }
+        
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1000;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #667eea;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .control-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+        
+        .control-btn:hover {
+            background: #764ba2;
+            transform: translateY(-1px);
+        }
+        
+        .control-btn.secondary {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .control-btn:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .speed-slider {
+            width: 100px;
+        }
+        
+        .main-container {
+            margin-top: 80px;
+            padding: 2rem;
+            display: flex;
+            gap: 2rem;
+            min-height: calc(100vh - 80px);
+        }
+        
+        .image-container {
+            flex: 2;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .image-wrapper {
+            position: relative;
+            max-width: 100%;
+            max-height: 80vh;
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        
+        .main-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        
+        .detection-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.8s ease-in-out;
+            pointer-events: none;
+        }
+        
+        .detection-overlay.visible {
+            opacity: 1;
+        }
+        
+        .sidebar {
+            flex: 1;
+            max-width: 400px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 1.5rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .stats {
+            margin-bottom: 2rem;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            padding: 0.5rem;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+        }
+        
+        .objects-list {
+            margin-top: 1rem;
+        }
+        
+        .object-item {
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .object-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .object-item.active {
+            border-left-color: #667eea;
+            background: rgba(102, 126, 234, 0.2);
+        }
+        
+        .object-item.revealed {
+            border-left-color: #4CAF50;
+        }
+        
+        .object-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        
+        .object-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        
+        .object-confidence {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4CAF50;
+            padding: 0.25rem 0.5rem;
+            border-radius: 15px;
+            font-size: 0.8rem;
+        }
+        
+        .object-coords {
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            margin: 1rem 0;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.8s ease;
+            width: 0%;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+            font-size: 1.2rem;
+            color: #667eea;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .fade-in {
+            animation: fadeInUp 0.8s ease-out;
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+            .main-container {
+                flex-direction: column;
+                padding: 1rem;
+            }
+            
+            .sidebar {
+                max-width: none;
+                max-height: 400px;
+            }
+            
+            .header {
+                padding: 1rem;
+            }
+            
+            .controls {
+                flex-wrap: wrap;
+                gap: 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 class="title">🎯 YOLOE Detection Results</h1>
+        <div class="controls">
+            <div class="speed-control">
+                <span>Speed:</span>
+                <input type="range" class="speed-slider" id="speedSlider" min="0.5" max="3" step="0.5" value="1">
+                <span id="speedValue">1x</span>
+            </div>
+            <button class="control-btn" id="playPauseBtn">▶️ Play</button>
+            <button class="control-btn" id="resetBtn">🔄 Reset</button>
+            <button class="control-btn secondary" id="backBtn" onclick="window.location.href='/'">← Back</button>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="image-container">
+            <div class="image-wrapper" id="imageWrapper">
+                <img class="main-image" id="mainImage" alt="Original Image">
+                <!-- Detection overlays will be added here dynamically -->
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="stats">
+                <h3>Detection Summary</h3>
+                <div class="stat-item">
+                    <span>Total Objects:</span>
+                    <span id="totalObjects">-</span>
+                </div>
+                <div class="stat-item">
+                    <span>Revealed:</span>
+                    <span id="revealedObjects">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>Progress:</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <div class="objects-list" id="objectsList">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading detection results...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let detectionData = null;
+        let fileId = null;
+        let currentIndex = 0;
+        let isPlaying = false;
+        let animationSpeed = 1;
+        let animationTimer = null;
+        let detectionImages = {}; // Cache for individual detection images
+        
+        // Load file ID from sessionStorage
+        fileId = sessionStorage.getItem('fileId');
+        if (!fileId) {
+            window.location.href = '/';
+        } else {
+            loadDetectionResults();
+        }
+        
+        async function loadDetectionResults() {
+            try {
+                const response = await fetch(`/api/results/${fileId}`);
+                const result = await response.json();
+                
+                if (response.ok) {
+                    detectionData = result;
+                    initializeViewer();
+                } else {
+                    console.error('Failed to load results:', result.error);
+                    window.location.href = '/';
+                }
+            } catch (error) {
+                console.error('Error loading results:', error);
+                window.location.href = '/';
+            }
+        }
+        
+        function initializeViewer() {
+            // Set original image
+            const mainImage = document.getElementById('mainImage');
+            mainImage.src = 'data:image/jpeg;base64,' + detectionData.original_image;
+            
+            // Update stats
+            document.getElementById('totalObjects').textContent = detectionData.total_objects;
+            
+            // Create object list
+            createObjectsList();
+            
+            // Create detection overlays
+            createDetectionOverlays();
+            
+            // Setup controls
+            setupControls();
+        }
+        
+        function createObjectsList() {
+            const objectsList = document.getElementById('objectsList');
+            objectsList.innerHTML = '';
+            
+            detectionData.detections.forEach((detection, index) => {
+                const item = document.createElement('div');
+                item.className = 'object-item';
+                item.dataset.index = index;
+                
+                item.innerHTML = `
+                    <div class="object-header">
+                        <span class="object-name">${detection.class_name} #${index + 1}</span>
+                        <span class="object-confidence">${(detection.confidence * 100).toFixed(1)}%</span>
+                    </div>
+                    <div class="object-coords">
+                        Bbox: [${detection.bbox.map(x => Math.round(x)).join(', ')}]
+                    </div>
+                `;
+                
+                item.addEventListener('click', () => jumpToObject(index));
+                objectsList.appendChild(item);
+            });
+        }
+        
+        function createDetectionOverlays() {
+            const imageWrapper = document.getElementById('imageWrapper');
+            
+            detectionData.detections.forEach((detection, index) => {
+                const overlay = document.createElement('img');
+                overlay.className = 'detection-overlay';
+                overlay.dataset.index = index;
+                overlay.alt = `Detection ${index + 1}`;
+                overlay.style.display = 'none'; // Hide initially
+                
+                imageWrapper.appendChild(overlay);
+            });
+        }
+        
+        function setupControls() {
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const speedSlider = document.getElementById('speedSlider');
+            const speedValue = document.getElementById('speedValue');
+            
+            playPauseBtn.addEventListener('click', togglePlayPause);
+            resetBtn.addEventListener('click', resetAnimation);
+            
+            speedSlider.addEventListener('input', function() {
+                animationSpeed = parseFloat(this.value);
+                speedValue.textContent = animationSpeed + 'x';
+                
+                if (isPlaying) {
+                    clearTimeout(animationTimer);
+                    scheduleNextReveal();
+                }
+            });
+        }
+        
+        function togglePlayPause() {
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            
+            if (isPlaying) {
+                pauseAnimation();
+                playPauseBtn.textContent = '▶️ Play';
+            } else {
+                if (currentIndex >= detectionData.detections.length) {
+                    resetAnimation();
+                }
+                startAnimation();
+                playPauseBtn.textContent = '⏸️ Pause';
+            }
+        }
+        
+        function startAnimation() {
+            isPlaying = true;
+            scheduleNextReveal();
+        }
+        
+        function pauseAnimation() {
+            isPlaying = false;
+            clearTimeout(animationTimer);
+        }
+        
+        function resetAnimation() {
+            pauseAnimation();
+            currentIndex = 0;
+            
+            // Hide all overlays
+            const overlays = document.querySelectorAll('.detection-overlay');
+            overlays.forEach(overlay => {
+                overlay.classList.remove('visible');
+                overlay.style.display = 'none';
+                overlay.src = '';
+            });
+            
+            // Reset object list items
+            const objectItems = document.querySelectorAll('.object-item');
+            objectItems.forEach(item => {
+                item.classList.remove('active', 'revealed');
+            });
+            
+            updateProgress();
+            document.getElementById('playPauseBtn').textContent = '▶️ Play';
+        }
+        
+        function scheduleNextReveal() {
+            if (!isPlaying || currentIndex >= detectionData.detections.length) {
+                pauseAnimation();
+                document.getElementById('playPauseBtn').textContent = '▶️ Play';
+                return;
+            }
+            
+            const delay = (2000 / animationSpeed); // Base delay of 2 seconds
+            animationTimer = setTimeout(revealNextObject, delay);
+        }
+        
+        async function revealNextObject() {
+            if (currentIndex < detectionData.detections.length) {
+                await revealObject(currentIndex);
+                currentIndex++;
+                updateProgress();
+                
+                if (isPlaying) {
+                    scheduleNextReveal();
+                }
+            }
+        }
+        
+        async function revealObject(index) {
+            const overlay = document.querySelector(`[data-index="${index}"].detection-overlay`);
+            const objectItem = document.querySelector(`[data-index="${index}"].object-item`);
+            
+            if (overlay) {
+                // Load detection image if not already cached
+                if (!detectionImages[index]) {
+                    try {
+                        const response = await fetch(`/api/detection/${fileId}/${index}`);
+                        const result = await response.json();
+                        
+                        if (response.ok) {
+                            detectionImages[index] = 'data:image/jpeg;base64,' + result.image;
+                            overlay.src = detectionImages[index];
+                        } else {
+                            console.error('Failed to load detection image:', result.error);
+                            return;
+                        }
+                    } catch (error) {
+                        console.error('Error loading detection image:', error);
+                        return;
+                    }
+                } else {
+                    overlay.src = detectionImages[index];
+                }
+                
+                overlay.style.display = 'block';
+                overlay.classList.add('visible');
+            }
+            
+            if (objectItem) {
+                objectItem.classList.add('revealed', 'fade-in');
+                
+                // Scroll into view
+                objectItem.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'nearest'
+                });
+            }
+        }
+        
+        async function jumpToObject(index) {
+            if (index < 0 || index >= detectionData.detections.length) return;
+            
+            // Reveal all objects up to this index
+            for (let i = 0; i <= index; i++) {
+                await revealObject(i);
+            }
+            
+            currentIndex = index + 1;
+            updateProgress();
+            
+            // Update active state
+            const objectItems = document.querySelectorAll('.object-item');
+            objectItems.forEach((item, i) => {
+                item.classList.toggle('active', i === index);
+            });
+        }
+        
+        function updateProgress() {
+            const progress = (currentIndex / detectionData.detections.length) * 100;
+            
+            document.getElementById('revealedObjects').textContent = currentIndex;
+            document.getElementById('progressPercent').textContent = Math.round(progress) + '%';
+            document.getElementById('progressFill').style.width = progress + '%';
+        }
+    </script>
+</body>
+</html>
