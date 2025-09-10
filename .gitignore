@@ -53,4 +53,4 @@ vision_test_results.json
 *.bak
 *.backup
 *.old
-*_original.*
+*_original.*venv/
