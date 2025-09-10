@@ -9,6 +9,11 @@ __pycache__/
 venv/
 env/
 .venv/
+*.so
+build/
+dist/
+*.egg-info/
+*.egg
 
 # Models (exclude working YOLOE models)
 models/*.pth
@@ -17,16 +22,18 @@ models/sam_*.pth
 !models/yoloe-v8s-seg-pf.pt
 yolov8*.pt
 
-# Output (keep structure)
+# Output and uploads
 output/*
 !output/.gitkeep
 results/
+uploads/
 
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
+*~
 
 # OS
 .DS_Store
@@ -34,3 +41,16 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Testing
+test_*.py
+debug_*.py
+*_test.py
+vision_test_results.json
+
+# Temporary files
+*.tmp
+*.bak
+*.backup
+*.old
+*_original.*
