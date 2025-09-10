@@ -39,8 +39,21 @@
         
         .subtitle {
             color: #666;
-            margin-bottom: 2rem;
+            margin-bottom: 1rem;
             font-size: 1.1rem;
+        }
+        
+        .vision-status {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+        }
+        
+        .vision-status.disabled {
+            background: #6c757d;
         }
         
         .upload-area {
@@ -171,6 +184,17 @@
             100% { transform: rotate(360deg); }
         }
         
+        .success-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            animation: bounce 0.6s ease-in-out;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
         #imagePreview {
             max-width: 100%;
             max-height: 300px;
@@ -191,8 +215,12 @@
 </head>
 <body>
     <div class="container">
-        <h1 class="title">✂️ Object Extractor</h1>
-        <p class="subtitle">Upload an image to extract individual objects</p>
+        <h1 class="title">🧠 Enhanced Object Extraction</h1>
+        <p class="subtitle">Upload an image to extract objects with GPT Vision enhancement</p>
+        
+        <div id="visionStatus" class="vision-status">
+            <strong>🤖 GPT Vision:</strong> <span id="visionStatusText">Checking...</span>
+        </div>
         
         <div class="upload-area" id="uploadArea">
             <div class="upload-icon">📷</div>
@@ -212,6 +240,7 @@
                     <span>0.9 (Fewer objects)</span>
                 </div>
             </div>
+            
         </div>
         
         <button class="process-btn" id="processBtn" disabled>Extract Objects</button>
@@ -313,9 +342,35 @@
                 const result = await response.json();
                 
                 if (result.success) {
-                    // Store file_id and redirect to gallery
+                    // Store results for gallery
                     sessionStorage.setItem('fileId', result.file_id);
-                    window.location.href = '/gallery';
+                    sessionStorage.setItem('visionEnabled', result.vision_enabled.toString());
+                    sessionStorage.setItem('visionComplete', result.vision_complete?.toString() || 'false');
+                    
+                    // Show completion status
+                    if (result.immediate_results) {
+                        if (result.vision_complete) {
+                            loading.innerHTML = `
+                                <div class="success-icon">✅</div>
+                                Analysis Complete! Found ${result.total_objects} objects with GPT Vision enhancement.
+                                <br><small>Total cost: $${result.estimated_cost.toFixed(3)}</small>
+                            `;
+                        } else {
+                            loading.innerHTML = `
+                                <div class="success-icon">✅</div>
+                                Analysis Complete! Found ${result.total_objects} objects.
+                                <br><small>GPT Vision not available</small>
+                            `;
+                        }
+                        
+                        // Navigate to gallery after brief delay
+                        setTimeout(() => {
+                            window.location.href = '/gallery';
+                        }, 1500);
+                    } else {
+                        // Fallback for old async mode
+                        window.location.href = '/gallery';
+                    }
                 } else {
                     showError(result.error || 'Processing failed');
                 }
@@ -331,6 +386,31 @@
             error.textContent = message;
             error.style.display = 'block';
         }
+        
+        // Check Vision API status on load
+        async function checkVisionStatus() {
+            try {
+                const response = await fetch('/api/vision-status');
+                const status = await response.json();
+                
+                const statusDiv = document.getElementById('visionStatus');
+                const statusText = document.getElementById('visionStatusText');
+                
+                if (status.vision_enabled) {
+                    statusText.textContent = 'Enabled ✅ - Objects will be enhanced with detailed descriptions';
+                    statusDiv.classList.remove('disabled');
+                } else {
+                    statusText.textContent = 'Disabled ⚠️ - Using YOLOE only (no API key found)';
+                    statusDiv.classList.add('disabled');
+                }
+            } catch (error) {
+                document.getElementById('visionStatusText').textContent = 'Status unknown';
+                document.getElementById('visionStatus').classList.add('disabled');
+            }
+        }
+        
+        // Initialize
+        checkVisionStatus();
     </script>
 </body>
 </html>

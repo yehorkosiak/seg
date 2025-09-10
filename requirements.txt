@@ -20,6 +20,10 @@ requests>=2.31.0
 # Web interface
 flask>=3.0.0
 
+# Vision Pipeline dependencies
+openai>=1.0.0
+scikit-learn>=1.0.0
+
 # Optional: Acceleration
 # accelerate>=0.20.0  # For faster model loading
 # onnxruntime-gpu>=1.15.0  # For ONNX inference
