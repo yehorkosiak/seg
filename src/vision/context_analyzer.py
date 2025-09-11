@@ -245,9 +245,60 @@ Focus on information that would help identify individual objects more accurately
         return prompt
     
     def _parse_scene_response(self, response: str) -> Dict[str, Any]:
-        """Parse the scene analysis response into structured data"""
+        """Parse the scene analysis response with robust fallback strategies"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        # Log the actual response for debugging
+        logger.info(f"🔍 RAW GPT SCENE RESPONSE: {response[:500]}...")
+        
         context = {
             'raw_response': response,
+            'scene_type': 'unknown',
+            'description': '',
+            'activity': '',
+            'regions': [],
+            'relationships': [],
+            'context_clues': [],
+            'patterns': [],
+            'parsing_method': 'unknown'
+        }
+        
+        # Strategy 1: Try formal structured parsing
+        context_formal = self._parse_formal_structure(response)
+        if self._is_valid_context(context_formal):
+            context.update(context_formal)
+            context['parsing_method'] = 'formal_structure'
+            logger.info(f"✅ SCENE PARSING: Formal structure successful - {context_formal['scene_type']}")
+            return context
+        
+        # Strategy 2: Try flexible keyword extraction
+        context_flexible = self._parse_flexible_keywords(response)
+        if self._is_valid_context(context_flexible):
+            context.update(context_flexible)
+            context['parsing_method'] = 'flexible_keywords'
+            logger.info(f"✅ SCENE PARSING: Flexible keywords successful - {context_flexible['scene_type']}")
+            return context
+        
+        # Strategy 3: Try AI-assisted inference
+        context_inference = self._infer_scene_context(response)
+        if self._is_valid_context(context_inference):
+            context.update(context_inference)
+            context['parsing_method'] = 'ai_inference'
+            logger.info(f"✅ SCENE PARSING: AI inference successful - {context_inference['scene_type']}")
+            return context
+        
+        # Strategy 4: Last resort - use response content analysis
+        context_content = self._analyze_response_content(response)
+        context.update(context_content)
+        context['parsing_method'] = 'content_analysis'
+        logger.warning(f"⚠️  SCENE PARSING: Using content analysis fallback - {context_content['scene_type']}")
+        
+        return context
+    
+    def _parse_formal_structure(self, response: str) -> Dict[str, Any]:
+        """Original structured parsing approach"""
+        context = {
             'scene_type': 'unknown',
             'description': '',
             'activity': '',
@@ -265,32 +316,171 @@ Focus on information that would help identify individual objects more accurately
             if not line:
                 continue
                 
-            # Detect sections
-            if 'SCENE TYPE:' in line.upper():
-                context['scene_type'] = line.split(':', 1)[-1].strip().lower()
-            elif 'DESCRIPTION:' in line.upper():
+            # Detect sections with more flexible matching
+            if any(pattern in line.upper() for pattern in ['SCENE TYPE:', 'TYPE:', 'SPACE TYPE:']):
+                extracted = line.split(':', 1)[-1].strip().lower()
+                if extracted:
+                    context['scene_type'] = extracted
+                    
+            elif any(pattern in line.upper() for pattern in ['DESCRIPTION:', 'SCENE DESCRIPTION:', 'OVERVIEW:']):
                 current_section = 'description'
-                context['description'] = line.split(':', 1)[-1].strip()
-            elif 'ACTIVITY:' in line.upper():
+                extracted = line.split(':', 1)[-1].strip()
+                if extracted:
+                    context['description'] = extracted
+                    
+            elif any(pattern in line.upper() for pattern in ['ACTIVITY:', 'MAIN ACTIVITY:', 'PRIMARY ACTIVITY:']):
                 current_section = 'activity'
-                context['activity'] = line.split(':', 1)[-1].strip()
+                extracted = line.split(':', 1)[-1].strip()
+                if extracted:
+                    context['activity'] = extracted
+                    
             elif 'REGIONS:' in line.upper():
                 current_section = 'regions'
             elif 'RELATIONSHIPS:' in line.upper():
                 current_section = 'relationships'
-            elif 'CONTEXT CLUES:' in line.upper():
+            elif 'CONTEXT CLUES:' in line.upper() or 'CLUES:' in line.upper():
                 current_section = 'context_clues'
             elif 'PATTERNS:' in line.upper():
                 current_section = 'patterns'
-            elif current_section and line.startswith('-'):
+            elif current_section and (line.startswith('-') or line.startswith('•')):
                 # Add to current section list
                 if current_section in ['regions', 'relationships', 'context_clues', 'patterns']:
-                    context[current_section].append(line[1:].strip())
+                    clean_line = line.lstrip('-•').strip()
+                    if clean_line:
+                        context[current_section].append(clean_line)
             elif current_section == 'description' and not any(key in line.upper() for key in ['TYPE:', 'ACTIVITY:', 'REGIONS:', 'RELATIONSHIPS:', 'CLUES:', 'PATTERNS:']):
                 # Continue description
                 context['description'] += ' ' + line
         
         return context
+    
+    def _parse_flexible_keywords(self, response: str) -> Dict[str, Any]:
+        """Flexible keyword-based parsing"""
+        context = {
+            'scene_type': 'unknown',
+            'description': '',
+            'activity': '',
+            'regions': [],
+            'relationships': [],
+            'context_clues': [],
+            'patterns': []
+        }
+        
+        response_lower = response.lower()
+        
+        # Scene type detection with common spaces
+        scene_keywords = {
+            'kitchen': ['kitchen', 'cooking', 'culinary', 'food prep', 'appliances', 'counter', 'stove', 'refrigerator'],
+            'living room': ['living room', 'lounge', 'sofa', 'couch', 'entertainment', 'television', 'tv'],
+            'bedroom': ['bedroom', 'bed', 'sleeping', 'nightstand', 'dresser', 'wardrobe'],
+            'bathroom': ['bathroom', 'toilet', 'shower', 'sink', 'bathtub', 'mirror'],
+            'office': ['office', 'desk', 'computer', 'workspace', 'meeting', 'conference'],
+            'dining room': ['dining', 'table', 'chairs', 'eating', 'meal'],
+            'garage': ['garage', 'car', 'tools', 'storage', 'workshop'],
+            'outdoor': ['outdoor', 'garden', 'patio', 'backyard', 'deck', 'lawn'],
+        }
+        
+        # Find most likely scene type
+        best_scene = 'unknown'
+        best_score = 0
+        for scene, keywords in scene_keywords.items():
+            score = sum(1 for keyword in keywords if keyword in response_lower)
+            if score > best_score:
+                best_score = score
+                best_scene = scene
+        
+        if best_score > 0:
+            context['scene_type'] = best_scene
+        
+        # Extract description from first few sentences
+        sentences = [s.strip() for s in response.split('.') if len(s.strip()) > 20]
+        if sentences:
+            context['description'] = '. '.join(sentences[:2]) + '.'
+        
+        # Infer activity from scene type
+        activity_map = {
+            'kitchen': 'cooking and food preparation',
+            'living room': 'relaxation and entertainment',
+            'bedroom': 'sleeping and rest',
+            'bathroom': 'personal hygiene',
+            'office': 'work and productivity',
+            'dining room': 'eating and dining',
+            'garage': 'storage and maintenance',
+            'outdoor': 'recreation and gardening'
+        }
+        
+        context['activity'] = activity_map.get(best_scene, 'general activities')
+        
+        return context
+    
+    def _infer_scene_context(self, response: str) -> Dict[str, Any]:
+        """AI-assisted inference from response content"""
+        context = {
+            'scene_type': 'unknown',
+            'description': '',
+            'activity': '',
+            'regions': [],
+            'relationships': [],
+            'context_clues': [],
+            'patterns': []
+        }
+        
+        # Look for object mentions to infer scene
+        kitchen_indicators = ['stove', 'oven', 'refrigerator', 'microwave', 'dishwasher', 'sink', 'cabinet', 'counter', 'appliance']
+        living_indicators = ['sofa', 'couch', 'television', 'tv', 'coffee table', 'lamp', 'cushion']
+        office_indicators = ['desk', 'computer', 'monitor', 'chair', 'keyboard', 'mouse', 'printer']
+        
+        response_lower = response.lower()
+        
+        if any(word in response_lower for word in kitchen_indicators):
+            context['scene_type'] = 'kitchen'
+            context['description'] = 'Kitchen space with cooking appliances and food preparation areas.'
+            context['activity'] = 'cooking and food preparation'
+        elif any(word in response_lower for word in living_indicators):
+            context['scene_type'] = 'living room'
+            context['description'] = 'Living area with furniture for relaxation and entertainment.'
+            context['activity'] = 'relaxation and entertainment'
+        elif any(word in response_lower for word in office_indicators):
+            context['scene_type'] = 'office'
+            context['description'] = 'Office workspace with computer equipment and furniture.'
+            context['activity'] = 'work and productivity'
+        
+        return context
+    
+    def _analyze_response_content(self, response: str) -> Dict[str, Any]:
+        """Content analysis fallback - extract any useful information"""
+        context = {
+            'scene_type': 'indoor space',  # Safe assumption for most cases
+            'description': '',
+            'activity': 'various activities',
+            'regions': [],
+            'relationships': [],
+            'context_clues': [],
+            'patterns': []
+        }
+        
+        # Use the response itself as description if it's reasonable length
+        if len(response.strip()) > 10 and len(response) < 500:
+            context['description'] = response.strip()[:200] + ('...' if len(response) > 200 else '')
+        else:
+            context['description'] = 'Space with various objects and features visible.'
+        
+        # Try to extract at least one useful insight
+        if 'kitchen' in response.lower():
+            context['scene_type'] = 'kitchen'
+            context['activity'] = 'cooking and food preparation'
+        elif 'room' in response.lower():
+            context['scene_type'] = 'room'
+        
+        return context
+    
+    def _is_valid_context(self, context: Dict[str, Any]) -> bool:
+        """Check if context has meaningful information"""
+        return (
+            context.get('scene_type') not in ['unknown', ''] and
+            context.get('description', '').strip() != '' and
+            len(context.get('description', '')) > 10
+        )
     
     def _analyze_spatial_regions(self, objects: List[Any]) -> Dict[str, List[int]]:
         """Analyze spatial regions based on object positions"""

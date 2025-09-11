@@ -323,10 +323,37 @@ class CleanGridContextAnalyzer(GridContextAnalyzer):
             # Make API call
             response = self._call_vision_api(vision_client, prompt, scene_b64, grid_b64)
             logger.debug(f"🔍 API DEBUG: Vision API call completed successfully")
+            logger.debug(f"🔍 API RESPONSE: {response[:200]}...")  # Log first 200 chars
             
             # Parse response
             analysis_results = self._parse_grid_analysis_response(response, len(batch_objects))
             logger.debug(f"🔍 API DEBUG: Response parsed, got {len(analysis_results)} results")
+            
+            # Log parsing success/failure details with full response
+            if len(analysis_results) == 0:
+                logger.error(f"❌ PARSING FAILED: Batch {batch_idx + 1} - No objects identified from response")
+                logger.error(f"🔍 FULL RESPONSE START:")
+                logger.error(f"{response}")
+                logger.error(f"🔍 FULL RESPONSE END")
+                
+                # Save failed response to file for analysis
+                debug_file = f"/Users/treytrusko/Playing/SegmentationPH/failed_response_batch_{batch_idx + 1}.txt"
+                with open(debug_file, 'w') as f:
+                    f.write(f"Batch {batch_idx + 1} Failed Response:\n")
+                    f.write(f"Expected {len(batch_objects)} objects\n")
+                    f.write(f"Response:\n{response}")
+                logger.error(f"💾 Failed response saved to: {debug_file}")
+            else:
+                logger.info(f"✅ PARSING SUCCESS: Batch {batch_idx + 1} - {len(analysis_results)} objects identified")
+                
+                # Also save successful response for comparison
+                debug_file = f"/Users/treytrusko/Playing/SegmentationPH/success_response_batch_{batch_idx + 1}.txt"
+                with open(debug_file, 'w') as f:
+                    f.write(f"Batch {batch_idx + 1} Success Response:\n")
+                    f.write(f"Expected {len(batch_objects)} objects\n") 
+                    f.write(f"Found {len(analysis_results)} objects\n")
+                    f.write(f"Response:\n{response}")
+                logger.info(f"💾 Success response saved to: {debug_file}")
             
             return analysis_results
             
@@ -386,18 +413,30 @@ Analyze systematically for maximum accuracy. Pay special attention to distinguis
         return prompt
     
     def _build_clean_batch_prompt(self, batch_objects: List[Any], scene_context: Dict[str, Any], batch_idx: int) -> str:
-        """Build prompt for progressive clean batch analysis"""
+        """Build prompt for progressive clean batch analysis with context fallbacks"""
         
+        # Check if we have meaningful scene context
         scene_type = scene_context.get('scene_type', 'unknown')
         scene_desc = scene_context.get('description', '')
+        has_context = self._has_meaningful_context(scene_context)
+        
+        # If context is empty/meaningless, try to infer from objects in this batch
+        if not has_context:
+            inferred_context = self._infer_context_from_batch(batch_objects)
+            scene_type = inferred_context.get('scene_type', scene_type)
+            scene_desc = inferred_context.get('description', scene_desc)
+            logger.warning(f"🔧 BATCH {batch_idx + 1}: Using inferred context - {scene_type}")
+        
         batch_size = len(batch_objects)
         
-        prompt = f"""You are analyzing {batch_size} objects from a {scene_type} scene using PROGRESSIVE CLEAN ANALYSIS (Batch {batch_idx + 1}).
+        # Build context-aware or context-free prompt
+        if has_context or scene_type != 'unknown':
+            prompt = f"""You are analyzing {batch_size} objects from a {scene_type} scene using PROGRESSIVE CLEAN ANALYSIS (Batch {batch_idx + 1}).
 
 SCENE CONTEXT:
 - Scene Type: {scene_type}
 - Description: {scene_desc}
-- Activity: {scene_context.get('activity', 'unknown')}
+- Activity: {scene_context.get('activity', inferred_context.get('activity', 'various activities') if not has_context else 'unknown')}
 
 PROGRESSIVE BATCH ANALYSIS:
 IMAGE 1 (CLEAN SCENE): Shows the complete scene without distractions
@@ -425,6 +464,33 @@ KITCHEN APPLIANCE FOCUS:
 - Look for distinctive features like glass doors, baskets, handles, textures
 
 FOCUS: Small batch size allows maximum attention to each object. Analyze systematically for precise appliance identification."""
+        else:
+            # Context-free fallback prompt
+            prompt = f"""You are analyzing {batch_size} objects using VISUAL ANALYSIS ONLY (Batch {batch_idx + 1}).
+
+VISUAL ANALYSIS MODE:
+- No scene context available - rely purely on visual characteristics
+- Focus on distinctive features, shapes, materials, and design patterns
+- Use common sense and visual clues to identify objects
+- Consider typical indoor environments and common object categories
+
+PROGRESSIVE BATCH ANALYSIS:
+IMAGE 1 (CLEAN SCENE): Shows the complete scene without distractions
+IMAGE 2 (OBJECT BATCH): Shows {batch_size} objects cropped for focused examination (numbered 1-{batch_size})
+
+ANALYSIS APPROACH:
+For each object in this batch:
+1. Examine the object crop for detailed visual characteristics
+2. Consider where this object would logically appear in the clean scene
+3. Use visual clues for accurate identification
+
+RESPONSE FORMAT:
+Object 1: [accurate identification]
+Object 2: [accurate identification]
+...
+Object {batch_size}: [accurate identification]
+
+FOCUS: Pure visual analysis - identify objects based solely on their appearance and common indoor object categories."""
         
         return prompt
     
@@ -512,3 +578,77 @@ FOCUS: Small batch size allows maximum attention to each object. Analyze systema
         self.clean_stats = {key: 0 if isinstance(value, (int, float)) else value 
                            for key, value in self.clean_stats.items()}
         logger.info("📊 Clean analyzer statistics reset")
+    
+    def _has_meaningful_context(self, scene_context: Dict[str, Any]) -> bool:
+        """Check if scene context contains meaningful information"""
+        if not scene_context:
+            return False
+            
+        scene_type = scene_context.get('scene_type', '')
+        description = scene_context.get('description', '')
+        
+        # Check for meaningful values
+        has_meaningful_type = (
+            scene_type and 
+            scene_type not in ['unknown', '', 'error', 'failed', 'indoor space'] and
+            len(scene_type.strip()) > 3
+        )
+        
+        has_meaningful_desc = (
+            description and
+            len(description.strip()) > 30 and
+            description not in ['Scene analysis disabled', 'Scene analysis failed']
+        )
+        
+        return has_meaningful_type and has_meaningful_desc
+    
+    def _infer_context_from_batch(self, batch_objects: List[Any]) -> Dict[str, Any]:
+        """Infer scene context from objects in this specific batch"""
+        
+        # Extract object labels from this batch
+        object_labels = [getattr(obj, 'yoloe_class', '').lower() for obj in batch_objects]
+        all_labels = ' '.join(object_labels)
+        
+        logger.debug(f"🔍 BATCH INFERENCE: Object labels - {object_labels}")
+        
+        # Kitchen indicators
+        kitchen_objects = ['oven', 'refrigerator', 'microwave', 'dishwasher', 'stove', 'sink', 'toaster', 'blender', 'kettle']
+        kitchen_score = sum(1 for obj in kitchen_objects if obj in all_labels)
+        
+        # Living room indicators  
+        living_objects = ['sofa', 'couch', 'television', 'tv', 'lamp', 'coffee table', 'cushion', 'remote']
+        living_score = sum(1 for obj in living_objects if obj in all_labels)
+        
+        # Office indicators
+        office_objects = ['computer', 'monitor', 'desk', 'chair', 'keyboard', 'mouse', 'printer', 'laptop']
+        office_score = sum(1 for obj in office_objects if obj in all_labels)
+        
+        # Determine most likely scene
+        if kitchen_score > 0 and kitchen_score >= living_score and kitchen_score >= office_score:
+            return {
+                'scene_type': 'kitchen',
+                'description': 'Kitchen environment inferred from appliances and cooking equipment in this batch.',
+                'activity': 'cooking and food preparation',
+                'inference_method': 'batch_objects'
+            }
+        elif living_score > 0 and living_score >= office_score:
+            return {
+                'scene_type': 'living room', 
+                'description': 'Living area inferred from furniture and entertainment items in this batch.',
+                'activity': 'relaxation and entertainment',
+                'inference_method': 'batch_objects'
+            }
+        elif office_score > 0:
+            return {
+                'scene_type': 'office',
+                'description': 'Office workspace inferred from computer equipment in this batch.',
+                'activity': 'work and productivity', 
+                'inference_method': 'batch_objects'
+            }
+        else:
+            return {
+                'scene_type': 'indoor space',
+                'description': 'General indoor environment with various objects.',
+                'activity': 'general activities',
+                'inference_method': 'fallback'
+            }

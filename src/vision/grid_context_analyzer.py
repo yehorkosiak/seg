@@ -24,6 +24,7 @@ import io
 import math
 import json
 import os
+import re
 from typing import List, Dict, Any, Tuple, Optional
 from PIL import Image, ImageDraw, ImageFont
 import time
@@ -502,8 +503,9 @@ Focus on accuracy over speed. The scene context and detailed crops together prov
             if not line:
                 continue
             
-            # Look for "Object X:" pattern
-            if line.lower().startswith('object ') and ':' in line:
+            # Look for "Object X:" pattern with flexible matching
+            line_lower = line.lower()
+            if ('object' in line_lower and ':' in line) or (line_lower.startswith('object ') and ':' in line):
                 try:
                     # Extract object number and identification
                     parts = line.split(':', 1)
@@ -511,18 +513,37 @@ Focus on accuracy over speed. The scene context and detailed crops together prov
                         obj_part = parts[0].strip().lower()
                         identification = parts[1].strip()
                         
-                        # Extract number
-                        obj_num_str = obj_part.replace('object', '').strip()
-                        obj_num = int(obj_num_str)
+                        # More flexible number extraction
+                        number_match = re.search(r'object\s*(\d+)', obj_part)
+                        if number_match:
+                            obj_num = int(number_match.group(1))
+                            
+                            if 1 <= obj_num <= num_objects and identification:
+                                results[f"object_{obj_num}"] = {
+                                    'identification': identification,
+                                    'refined_label': identification.split('.')[0].strip(),
+                                    'confidence': 85,  # High confidence for grid-based analysis
+                                    'analysis_method': 'dual_context_grid'
+                                }
+                                
+                except (ValueError, IndexError):
+                    continue
+            
+            # Also try numbered list format: "1. item", "2. item", etc.
+            elif re.match(r'^\d+[\.\)\:]\s+', line):
+                try:
+                    match = re.match(r'^(\d+)[\.\)\:]\s+(.+)', line)
+                    if match:
+                        obj_num = int(match.group(1))
+                        identification = match.group(2).strip()
                         
-                        if 1 <= obj_num <= num_objects:
+                        if 1 <= obj_num <= num_objects and identification:
                             results[f"object_{obj_num}"] = {
                                 'identification': identification,
                                 'refined_label': identification.split('.')[0].strip(),
-                                'confidence': 85,  # High confidence for grid-based analysis
+                                'confidence': 85,
                                 'analysis_method': 'dual_context_grid'
                             }
-                            
                 except (ValueError, IndexError):
                     continue
         

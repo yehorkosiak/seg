@@ -216,7 +216,7 @@ class EnhancedVisionPipeline:
             return self._create_fallback_results(image_path, yoloe_objects, model_info, str(e))
     
     def _run_scene_analysis(self, image_path: str, objects: List[Any]) -> Optional[Dict[str, Any]]:
-        """Run scene context analysis if enabled"""
+        """Run comprehensive scene context analysis with validation and retry"""
         
         if not self.pipeline_config.enable_scene_analysis or not self.vision_client:
             logger.info("⏭️  Scene analysis disabled or no vision client")
@@ -224,19 +224,151 @@ class EnhancedVisionPipeline:
         
         logger.info("📋 Running scene context analysis")
         
-        try:
-            scene_context = self.context_analyzer.analyze_scene(
-                image_path, objects, self.vision_client
-            )
-            self.pipeline_stats['scene_analyses'] += 1
+        # Multiple attempts with different strategies
+        max_attempts = 3
+        fallback_context = None
+        
+        for attempt in range(max_attempts):
+            try:
+                logger.info(f"🔄 Scene analysis attempt {attempt + 1}/{max_attempts}")
+                
+                scene_context = self.context_analyzer.analyze_scene(
+                    image_path, objects, self.vision_client
+                )
+                
+                # Validate the scene context
+                if self._validate_scene_context(scene_context):
+                    self.pipeline_stats['scene_analyses'] += 1
+                    scene_type = scene_context.get('scene_type', 'unknown')
+                    parsing_method = scene_context.get('parsing_method', 'unknown')
+                    logger.info(f"✅ Scene analysis completed: {scene_type} (method: {parsing_method})")
+                    return scene_context
+                else:
+                    logger.warning(f"⚠️  Scene context validation failed on attempt {attempt + 1}")
+                    if attempt == 0:
+                        fallback_context = scene_context  # Keep first attempt as fallback
+                    
+                    # If this isn't the last attempt, try again
+                    if attempt < max_attempts - 1:
+                        logger.info(f"🔄 Retrying scene analysis...")
+                        continue
+                        
+            except Exception as e:
+                logger.warning(f"Scene analysis attempt {attempt + 1} failed: {e}")
+                
+                # On last attempt, create emergency fallback
+                if attempt == max_attempts - 1:
+                    logger.warning("🆘 All scene analysis attempts failed, using emergency fallback")
+                    return self._create_emergency_scene_context(image_path, objects)
+        
+        # Use fallback context if we have one, otherwise emergency context
+        if fallback_context:
+            logger.warning("🔄 Using fallback scene context from first attempt")
+            # Enhance fallback context with basic scene inference
+            enhanced_fallback = self._enhance_fallback_context(fallback_context, objects)
+            return enhanced_fallback
+        else:
+            logger.warning("🆘 Creating emergency scene context")
+            return self._create_emergency_scene_context(image_path, objects)
+    
+    def _validate_scene_context(self, scene_context: Dict[str, Any]) -> bool:
+        """Validate that scene context has meaningful information"""
+        if not scene_context:
+            return False
             
-            scene_type = scene_context.get('scene_type', 'unknown')
-            logger.info(f"✅ Scene analysis completed: {scene_type}")
-            return scene_context
-            
-        except Exception as e:
-            logger.warning(f"Scene analysis failed: {e}")
-            return {'scene_type': 'unknown', 'description': 'Scene analysis failed', 'error': str(e)}
+        scene_type = scene_context.get('scene_type', '')
+        description = scene_context.get('description', '')
+        
+        # Check if we have meaningful scene type (not default values)
+        valid_scene_type = (
+            scene_type and 
+            scene_type not in ['unknown', '', 'error', 'failed'] and
+            len(scene_type.strip()) > 2
+        )
+        
+        # Check if we have meaningful description
+        valid_description = (
+            description and 
+            description not in ['', 'Scene analysis disabled', 'Scene analysis failed'] and
+            len(description.strip()) > 20  # Meaningful description should be substantial
+        )
+        
+        is_valid = valid_scene_type and valid_description
+        
+        if not is_valid:
+            logger.debug(f"🔍 VALIDATION FAILED - scene_type: '{scene_type}', description_len: {len(description)}")
+        
+        return is_valid
+    
+    def _enhance_fallback_context(self, fallback_context: Dict[str, Any], objects: List[Any]) -> Dict[str, Any]:
+        """Enhance fallback context using object-based inference"""
+        
+        # Object-based scene inference
+        kitchen_objects = ['oven', 'refrigerator', 'microwave', 'dishwasher', 'stove', 'sink', 'toaster']
+        living_objects = ['sofa', 'television', 'tv', 'couch', 'lamp', 'table']
+        office_objects = ['computer', 'monitor', 'desk', 'chair', 'keyboard', 'printer']
+        
+        # Extract object labels
+        object_labels = [getattr(obj, 'yoloe_class', '').lower() for obj in objects]
+        all_labels = ' '.join(object_labels)
+        
+        # Infer scene type from objects
+        if any(obj_name in all_labels for obj_name in kitchen_objects):
+            fallback_context['scene_type'] = 'kitchen'
+            fallback_context['activity'] = 'cooking and food preparation'
+            if not fallback_context.get('description'):
+                fallback_context['description'] = 'Kitchen space with cooking appliances and food preparation equipment.'
+        elif any(obj_name in all_labels for obj_name in living_objects):
+            fallback_context['scene_type'] = 'living room'
+            fallback_context['activity'] = 'relaxation and entertainment'
+            if not fallback_context.get('description'):
+                fallback_context['description'] = 'Living area with furniture for relaxation and entertainment.'
+        elif any(obj_name in all_labels for obj_name in office_objects):
+            fallback_context['scene_type'] = 'office'
+            fallback_context['activity'] = 'work and productivity'
+            if not fallback_context.get('description'):
+                fallback_context['description'] = 'Office workspace with computer equipment and furniture.'
+        else:
+            fallback_context['scene_type'] = 'indoor space'
+            fallback_context['activity'] = 'various activities'
+            if not fallback_context.get('description'):
+                fallback_context['description'] = f'Indoor space containing {len(objects)} various objects and items.'
+        
+        fallback_context['enhancement_method'] = 'object_inference_fallback'
+        logger.info(f"🔧 Enhanced fallback context: {fallback_context['scene_type']}")
+        
+        return fallback_context
+    
+    def _create_emergency_scene_context(self, image_path: str, objects: List[Any]) -> Dict[str, Any]:
+        """Create emergency scene context when all analysis fails"""
+        
+        # Basic object counting and categorization
+        num_objects = len(objects)
+        object_types = set(getattr(obj, 'yoloe_class', 'object').lower() for obj in objects)
+        
+        # Emergency scene inference based on common object patterns
+        emergency_context = {
+            'scene_type': 'indoor space',
+            'description': f'Indoor environment with {num_objects} detected objects including various items and equipment.',
+            'activity': 'general activities',
+            'regions': [],
+            'relationships': [],
+            'context_clues': [f'Contains {len(object_types)} different types of objects'],
+            'patterns': [],
+            'enhancement_method': 'emergency_fallback',
+            'object_count': num_objects,
+            'object_types': list(object_types)[:10]  # Limit for logging
+        }
+        
+        # Try to infer from most common object types
+        if 'oven' in object_types or 'refrigerator' in object_types or 'microwave' in object_types:
+            emergency_context['scene_type'] = 'kitchen'
+            emergency_context['activity'] = 'cooking and food preparation'
+            emergency_context['description'] = f'Kitchen environment with {num_objects} objects including cooking appliances and kitchen equipment.'
+        
+        logger.warning(f"🆘 Created emergency scene context: {emergency_context['scene_type']}")
+        
+        return emergency_context
     
     def _prepare_objects_for_analysis(self, yoloe_objects: List[Any]) -> List[Any]:
         """Filter and prepare objects for enhanced analysis"""
