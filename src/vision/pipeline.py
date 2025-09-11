@@ -17,7 +17,7 @@ import logging
 
 from ..yoloe_detector import YOLOEDetector
 from .context_analyzer import ContextAnalyzer
-from .object_batcher import SmartBatcher
+from .object_batcher import ObjectBatcher
 from .knowledge_synthesizer import KnowledgeSynthesizer
 from ..utils.image_optimizer import image_optimizer
 
@@ -77,7 +77,7 @@ class VisionPipeline:
             confidence_threshold=self.config.confidence_threshold
         )
         self.context_analyzer = ContextAnalyzer(self.config)
-        self.batcher = SmartBatcher(self.config)
+        self.batcher = ObjectBatcher(self.config)
         self.synthesizer = KnowledgeSynthesizer(self.config)
         
         # Initialize OpenAI client if API key provided

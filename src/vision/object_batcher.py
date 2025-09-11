@@ -12,7 +12,7 @@ from sklearn.cluster import DBSCAN
 logger = logging.getLogger(__name__)
 
 
-class SmartBatcher:
+class ObjectBatcher:
     """
     Groups objects intelligently for batch processing to minimize API calls.
     

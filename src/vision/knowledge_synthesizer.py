@@ -82,7 +82,8 @@ class KnowledgeSynthesizer:
             'id': obj.id,
             'bbox': obj.bbox,
             'yoloe_class': obj.yoloe_class,
-            'yoloe_confidence': obj.yoloe_confidence
+            'yoloe_confidence': obj.yoloe_confidence,
+            'original_yoloe_index': getattr(obj, 'original_yoloe_index', None)  # CRITICAL: Preserve for web app mapping
         }
         
         # Determine final name
