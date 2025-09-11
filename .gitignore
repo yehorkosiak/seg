@@ -48,9 +48,13 @@ debug_*.py
 *_test.py
 vision_test_results.json
 
+# Large image directories (prevent accidental commits)
+Image\ Seg\ Needs/
+"Image Seg Needs"/
+
 # Temporary files
 *.tmp
 *.bak
 *.backup
 *.old
-*_original.*venv/
+*_original.*
