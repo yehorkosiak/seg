@@ -231,7 +231,7 @@
             color: white;
             padding: 1rem;
             display: grid;
-            grid-template-columns: 100px 2fr 120px 1.5fr 120px;
+            grid-template-columns: 100px 2fr 1.5fr 120px;
             gap: 1rem;
             align-items: center;
             font-weight: 600;
@@ -239,7 +239,7 @@
         
         .object-row {
             display: grid;
-            grid-template-columns: 100px 2fr 120px 1.5fr 120px;
+            grid-template-columns: 100px 2fr 1.5fr 120px;
             gap: 1rem;
             align-items: center;
             padding: 1rem;
@@ -296,11 +296,6 @@
             font-size: 1rem;
         }
         
-        .object-price {
-            font-size: 1.2rem;
-            font-weight: 600;
-            color: #28a745;
-        }
         
         .object-category {
             font-size: 0.9rem;
@@ -465,13 +460,11 @@
         @media (max-width: 768px) {
             .table-header,
             .object-row {
-                grid-template-columns: 60px 1fr 80px;
+                grid-template-columns: 60px 1fr 1fr 80px;
                 gap: 0.5rem;
             }
             
-            .table-header .header-price,
             .table-header .header-category,
-            .object-row .object-price,
             .object-row .object-category {
                 display: none;
             }
@@ -540,7 +533,6 @@
         <div class="sort-group">
             <label>Sort by:</label>
             <select id="sortSelect">
-                <option value="confidence">Confidence</option>
                 <option value="name">Name</option>
                 <option value="size">Size</option>
                 <option value="processing_order">Processing Order</option>
@@ -555,7 +547,6 @@
             <div class="table-header">
                 <div>Image</div>
                 <div>Name</div>
-                <div class="header-price">Confidence</div>
                 <div class="header-category">Category</div>
                 <div>Action</div>
             </div>
@@ -583,7 +574,7 @@
                 this.processingId = sessionStorage.getItem('processingId');
                 this.visionEnabled = sessionStorage.getItem('visionEnabled') === 'true';
                 this.currentFilter = 'all';
-                this.currentSort = 'confidence';
+                this.currentSort = 'name';
                 this.progressMonitor = null;
                 
                 if (!this.fileId) {
@@ -758,13 +749,9 @@
                 
                 const enhancedName = obj.enhanced_name || obj.class_name;
                 const sourceClass = obj.name_source || 'yoloe';
-                const combinedConf = obj.combined_confidence || obj.confidence;
                 
                 // Use category from vision processing or fall back to inferring from class name
                 const category = obj.category || this.getCategoryFromClass(obj.class_name);
-                
-                // Format price-like confidence display
-                const confidenceDisplay = `${(combinedConf * 100).toFixed(1)}%`;
                 
                 row.innerHTML = `
                     <div class="thumbnail-cell">
@@ -785,10 +772,6 @@
                         <span class="source-badge ${sourceClass}">
                             ${sourceClass === 'vision' ? '🧠' : '🎯'}
                         </span>
-                    </div>
-                    
-                    <div class="object-price">
-                        ${confidenceDisplay}
                     </div>
                     
                     <div class="object-category">
@@ -855,8 +838,6 @@
                 // Apply sort
                 objects.sort((a, b) => {
                     switch (this.currentSort) {
-                        case 'confidence':
-                            return (b.combined_confidence || b.confidence) - (a.combined_confidence || a.confidence);
                         case 'name':
                             return (a.enhanced_name || a.class_name).localeCompare(b.enhanced_name || b.class_name);
                         case 'size':
