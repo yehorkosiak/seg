@@ -29,6 +29,7 @@ import time
 from dataclasses import dataclass
 
 from .grid_context_analyzer import GridContextAnalyzer, GridConfig
+from .prompt_templates import VisionPromptTemplates
 
 logger = logging.getLogger(__name__)
 
@@ -413,86 +414,27 @@ Analyze systematically for maximum accuracy. Pay special attention to distinguis
         return prompt
     
     def _build_clean_batch_prompt(self, batch_objects: List[Any], scene_context: Dict[str, Any], batch_idx: int) -> str:
-        """Build prompt for progressive clean batch analysis with context fallbacks"""
+        """Build standardized prompt for progressive clean batch analysis"""
         
         # Check if we have meaningful scene context
-        scene_type = scene_context.get('scene_type', 'unknown')
-        scene_desc = scene_context.get('description', '')
         has_context = self._has_meaningful_context(scene_context)
         
         # If context is empty/meaningless, try to infer from objects in this batch
         if not has_context:
             inferred_context = self._infer_context_from_batch(batch_objects)
-            scene_type = inferred_context.get('scene_type', scene_type)
-            scene_desc = inferred_context.get('description', scene_desc)
-            logger.warning(f"🔧 BATCH {batch_idx + 1}: Using inferred context - {scene_type}")
-        
-        batch_size = len(batch_objects)
-        
-        # Build context-aware or context-free prompt
-        if has_context or scene_type != 'unknown':
-            prompt = f"""You are analyzing {batch_size} objects from a {scene_type} scene using PROGRESSIVE CLEAN ANALYSIS (Batch {batch_idx + 1}).
-
-SCENE CONTEXT:
-- Scene Type: {scene_type}
-- Description: {scene_desc}
-- Activity: {scene_context.get('activity', inferred_context.get('activity', 'various activities') if not has_context else 'unknown')}
-
-PROGRESSIVE BATCH ANALYSIS:
-IMAGE 1 (CLEAN SCENE): Shows the complete scene without distractions
-IMAGE 2 (OBJECT BATCH): Shows {batch_size} objects cropped for focused examination (numbered 1-{batch_size})
-
-ANALYSIS APPROACH:
-For each object in this batch:
-1. Examine the object crop for detailed visual characteristics
-2. Consider where this object would logically appear in the clean scene
-3. Use scene context for accurate identification
-
-RESPONSE FORMAT:
-Object 1: [accurate identification]
-Object 2: [accurate identification]
-...
-Object {batch_size}: [accurate identification]
-
-KITCHEN APPLIANCE FOCUS:
-- Distinguish carefully between similar appliances:
-  * Air fryers: compact, basket design, typically black
-  * Coffee makers: glass carafe, brewing mechanism, different profile
-  * Dishwashers: large built-in units with handles
-  * Floor mats: flat, textured, on ground level
-- Use spatial context: counter vs floor vs built-in positioning
-- Look for distinctive features like glass doors, baskets, handles, textures
-
-FOCUS: Small batch size allows maximum attention to each object. Analyze systematically for precise appliance identification."""
+            # Merge inferred context with existing
+            enhanced_context = {**scene_context, **inferred_context}
+            logger.warning(f"🔧 BATCH {batch_idx + 1}: Using inferred context - {enhanced_context.get('scene_type', 'unknown')}")
         else:
-            # Context-free fallback prompt
-            prompt = f"""You are analyzing {batch_size} objects using VISUAL ANALYSIS ONLY (Batch {batch_idx + 1}).
-
-VISUAL ANALYSIS MODE:
-- No scene context available - rely purely on visual characteristics
-- Focus on distinctive features, shapes, materials, and design patterns
-- Use common sense and visual clues to identify objects
-- Consider typical indoor environments and common object categories
-
-PROGRESSIVE BATCH ANALYSIS:
-IMAGE 1 (CLEAN SCENE): Shows the complete scene without distractions
-IMAGE 2 (OBJECT BATCH): Shows {batch_size} objects cropped for focused examination (numbered 1-{batch_size})
-
-ANALYSIS APPROACH:
-For each object in this batch:
-1. Examine the object crop for detailed visual characteristics
-2. Consider where this object would logically appear in the clean scene
-3. Use visual clues for accurate identification
-
-RESPONSE FORMAT:
-Object 1: [accurate identification]
-Object 2: [accurate identification]
-...
-Object {batch_size}: [accurate identification]
-
-FOCUS: Pure visual analysis - identify objects based solely on their appearance and common indoor object categories."""
+            enhanced_context = scene_context
         
-        return prompt
+        # Use standardized prompt template
+        return VisionPromptTemplates.build_batch_analysis_prompt(
+            batch_objects, 
+            enhanced_context, 
+            batch_idx, 
+            use_clean_analysis=True
+        )
     
     def _save_debug_images(self, clean_scene: np.ndarray, grid_image: np.ndarray, prefix: str):
         """Save debug images for analysis"""

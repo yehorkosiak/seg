@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 import io
 from openai import APITimeoutError, RateLimitError, APIConnectionError
 from ..utils.image_optimizer import image_optimizer
+from .prompt_templates import VisionPromptTemplates, SceneContextParser
 
 logger = logging.getLogger(__name__)
 
@@ -218,81 +219,23 @@ class ContextAnalyzer:
         raise last_exception or Exception("Unknown Vision API failure")
     
     def _build_scene_prompt(self, num_objects: int) -> str:
-        """Build prompt for scene analysis"""
-        prompt = f"""Analyze this scene with {num_objects} detected objects (marked with colored boxes).
-
-Provide a comprehensive analysis including:
-
-1. SCENE TYPE: What kind of space is this? (e.g., kitchen, living room, office)
-
-2. DESCRIPTION: Describe the overall scene in 2-3 sentences.
-
-3. MAIN ACTIVITY: What activity or purpose does this space serve?
-
-4. KEY REGIONS: Identify main functional areas (e.g., cooking area, dining area)
-
-5. OBJECT RELATIONSHIPS: Note important relationships between numbered objects
-   - Which objects are grouped together?
-   - Which objects interact with each other?
-   - What is the spatial hierarchy?
-
-6. CONTEXT CLUES: What environmental details help identify ambiguous objects?
-
-7. NOTABLE PATTERNS: Any recurring themes, styles, or organizational patterns?
-
-Focus on information that would help identify individual objects more accurately."""
-        
-        return prompt
+        """Build standardized scene analysis prompt"""
+        return VisionPromptTemplates.build_scene_analysis_prompt(num_objects)
     
     def _parse_scene_response(self, response: str) -> Dict[str, Any]:
-        """Parse the scene analysis response with robust fallback strategies"""
-        import logging
-        logger = logging.getLogger(__name__)
-        
+        """Parse scene analysis response using standardized parser"""
         # Log the actual response for debugging
         logger.info(f"🔍 RAW GPT SCENE RESPONSE: {response[:500]}...")
         
-        context = {
-            'raw_response': response,
-            'scene_type': 'unknown',
-            'description': '',
-            'activity': '',
-            'regions': [],
-            'relationships': [],
-            'context_clues': [],
-            'patterns': [],
-            'parsing_method': 'unknown'
-        }
+        # Use standardized parser with fallback strategies
+        context = SceneContextParser.parse_scene_response(response)
         
-        # Strategy 1: Try formal structured parsing
-        context_formal = self._parse_formal_structure(response)
-        if self._is_valid_context(context_formal):
-            context.update(context_formal)
-            context['parsing_method'] = 'formal_structure'
-            logger.info(f"✅ SCENE PARSING: Formal structure successful - {context_formal['scene_type']}")
-            return context
-        
-        # Strategy 2: Try flexible keyword extraction
-        context_flexible = self._parse_flexible_keywords(response)
-        if self._is_valid_context(context_flexible):
-            context.update(context_flexible)
-            context['parsing_method'] = 'flexible_keywords'
-            logger.info(f"✅ SCENE PARSING: Flexible keywords successful - {context_flexible['scene_type']}")
-            return context
-        
-        # Strategy 3: Try AI-assisted inference
-        context_inference = self._infer_scene_context(response)
-        if self._is_valid_context(context_inference):
-            context.update(context_inference)
-            context['parsing_method'] = 'ai_inference'
-            logger.info(f"✅ SCENE PARSING: AI inference successful - {context_inference['scene_type']}")
-            return context
-        
-        # Strategy 4: Last resort - use response content analysis
-        context_content = self._analyze_response_content(response)
-        context.update(context_content)
-        context['parsing_method'] = 'content_analysis'
-        logger.warning(f"⚠️  SCENE PARSING: Using content analysis fallback - {context_content['scene_type']}")
+        # Add backwards compatibility fields
+        context['raw_response'] = response
+        context['regions'] = context.get('key_regions', '').split(',') if context.get('key_regions') else []
+        context['relationships'] = [context.get('object_relationships', '')]
+        context['context_clues'] = [context.get('context_clues', '')]
+        context['patterns'] = []
         
         return context
     
@@ -534,17 +477,15 @@ Focus on information that would help identify individual objects more accurately
         return {k: v for k, v in regions.items() if v}
     
     def _get_fallback_context(self, objects: List[Any]) -> Dict[str, Any]:
-        """Provide basic context when Vision API is unavailable"""
-        return {
-            'scene_type': 'unknown',
-            'description': f'Scene with {len(objects)} detected objects',
-            'activity': 'unknown',
-            'regions': [],
-            'relationships': [],
-            'context_clues': [],
-            'patterns': [],
-            'spatial_regions': self._analyze_spatial_regions(objects)
-        }
+        """Provide standardized fallback context when Vision API is unavailable"""
+        fallback = VisionPromptTemplates.create_fallback_scene_context(objects)
+        # Add backwards compatibility fields
+        fallback['regions'] = []
+        fallback['relationships'] = []
+        fallback['context_clues'] = []
+        fallback['patterns'] = []
+        fallback['spatial_regions'] = self._analyze_spatial_regions(objects)
+        return fallback
     
     def get_object_context(self, obj_id: int, full_context: Dict[str, Any]) -> Dict[str, Any]:
         """Get specific context for a single object"""
