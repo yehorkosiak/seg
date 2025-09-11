@@ -29,9 +29,24 @@ from src.vision.detection_adapter import convert_detections_to_objects
 # Load environment variables from .env file
 load_dotenv()
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
+# Configure logging with debug for vision pipeline
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler('webapp_debug.log')
+    ]
+)
 logger = logging.getLogger(__name__)
+
+# Enable debug logging for vision pipeline components
+logging.getLogger('src.vision.enhanced_pipeline').setLevel(logging.DEBUG)
+logging.getLogger('src.vision.clean_grid_context_analyzer').setLevel(logging.DEBUG)
+logging.getLogger('src.vision.pipeline').setLevel(logging.DEBUG)
+logging.getLogger('src.vision.context_analyzer').setLevel(logging.DEBUG)
+
+logger.info("🔍 Debug logging enabled for vision pipeline analysis")
 
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'uploads'
@@ -77,7 +92,7 @@ enhanced_config = EnhancedPipelineConfig(
     
     batch_size=4,
     min_confidence_threshold=0.1,
-    max_objects_for_full_analysis=40,
+    # Removed max_objects_for_full_analysis - process all YOLOE detected objects
     api_timeout=30,
     max_retries=3,
     rate_limit_delay=0.5

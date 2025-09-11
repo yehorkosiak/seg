@@ -204,12 +204,17 @@ class CleanGridContextAnalyzer(GridContextAnalyzer):
             remaining_objects = []
         
         logger.info(f"📊 Progressive clean analysis: {len(object_batches)} batches of ~{batch_size} objects")
+        logger.debug(f"🔍 BATCH DEBUG: Total objects={len(objects)}, batch_size={batch_size}, max_batches={max_batches}")
+        logger.debug(f"🔍 BATCH DEBUG: Calculated batches={len(object_batches)}, remaining_objects={len(remaining_objects)}")
+        for i, batch in enumerate(object_batches):
+            logger.debug(f"🔍 BATCH DEBUG: Batch {i+1} has {len(batch)} objects (IDs: {[getattr(obj, 'original_yoloe_index', j) for j, obj in enumerate(batch)]})")
         
         all_results = []
         clean_scene = original_image.copy()  # Clean scene without annotations
         
         for batch_idx, batch_objects in enumerate(object_batches):
             logger.info(f"🔄 Processing clean batch {batch_idx + 1}/{len(object_batches)} ({len(batch_objects)} objects)")
+            logger.debug(f"🔍 BATCH START: Batch {batch_idx + 1} starting with {len(batch_objects)} objects")
             
             try:
                 # Create mini-grid for this batch
@@ -233,9 +238,11 @@ class CleanGridContextAnalyzer(GridContextAnalyzer):
                     all_results.append(enhanced_result)
                 
                 self.clean_stats['progressive_batches'] += 1
+                logger.debug(f"🔍 BATCH SUCCESS: Batch {batch_idx + 1} completed successfully with {len(batch_objects)} objects")
                 
             except Exception as e:
-                logger.error(f"Batch {batch_idx + 1} failed: {e}")
+                logger.error(f"❌ BATCH FAILED: Batch {batch_idx + 1} failed with error: {e}")
+                logger.debug(f"🔍 BATCH ERROR: Full exception details: {type(e).__name__}: {str(e)}")
                 # Create fallback results for this batch
                 for local_idx, obj in enumerate(batch_objects):
                     global_idx = batch_idx * batch_size + local_idx
@@ -244,11 +251,15 @@ class CleanGridContextAnalyzer(GridContextAnalyzer):
         
         # Handle remaining objects if any were cut off
         if remaining_objects:
-            logger.info(f"🔄 Processing remaining {len(remaining_objects)} objects in final batch")
+            logger.warning(f"⚠️ REMAINING OBJECTS: Processing {len(remaining_objects)} objects that exceeded max_batches limit")
+            logger.debug(f"🔍 REMAINING DEBUG: Objects {[getattr(obj, 'original_yoloe_index', i) for i, obj in enumerate(remaining_objects)]}")
             for local_idx, obj in enumerate(remaining_objects):
                 global_idx = len(all_results) + local_idx
                 fallback_result = self._create_single_fallback_result(obj, global_idx)
                 all_results.append(fallback_result)
+        
+        logger.info(f"✅ BATCH COMPLETE: Processed {len(all_results)} total objects across {len(object_batches)} batches")
+        logger.debug(f"🔍 FINAL DEBUG: Results summary - Total: {len(all_results)}, Expected: {len(objects)}")
         
         return all_results
     
@@ -298,23 +309,32 @@ class CleanGridContextAnalyzer(GridContextAnalyzer):
         """Run analysis for a single progressive batch"""
         
         try:
+            logger.debug(f"🔍 API DEBUG: Starting batch {batch_idx + 1} analysis for {len(batch_objects)} objects")
+            
             # Convert images to base64
             scene_b64 = self._image_to_base64(clean_scene)
             grid_b64 = self._image_to_base64(batch_grid)
+            logger.debug(f"🔍 API DEBUG: Images converted to base64 successfully")
             
             # Build progressive batch prompt
             prompt = self._build_clean_batch_prompt(batch_objects, scene_context, batch_idx)
+            logger.debug(f"🔍 API DEBUG: Prompt built, making Vision API call...")
             
             # Make API call
             response = self._call_vision_api(vision_client, prompt, scene_b64, grid_b64)
+            logger.debug(f"🔍 API DEBUG: Vision API call completed successfully")
             
             # Parse response
             analysis_results = self._parse_grid_analysis_response(response, len(batch_objects))
+            logger.debug(f"🔍 API DEBUG: Response parsed, got {len(analysis_results)} results")
             
             return analysis_results
             
         except Exception as e:
-            logger.error(f"Clean batch analysis failed: {e}")
+            logger.error(f"❌ API FAILED: Clean batch analysis failed for batch {batch_idx + 1}: {e}")
+            logger.debug(f"🔍 API ERROR: Full exception: {type(e).__name__}: {str(e)}")
+            import traceback
+            logger.debug(f"🔍 API ERROR: Traceback: {traceback.format_exc()}")
             return {}
     
     def _build_clean_dual_context_prompt(self, objects: List[Any], scene_context: Dict[str, Any]) -> str:

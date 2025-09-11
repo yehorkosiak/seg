@@ -46,7 +46,7 @@ class EnhancedPipelineConfig:
     # Processing parameters
     batch_size: int = 5
     min_confidence_threshold: float = 0.15
-    max_objects_for_full_analysis: int = 40  # Above this, use optimized processing
+    # Removed max_objects_for_full_analysis - process all YOLOE detected objects
     
     # Performance settings
     api_timeout: int = 30
@@ -257,17 +257,11 @@ class EnhancedVisionPipeline:
         filtered_objects = yoloe_objects  # Process all objects regardless of YOLOE confidence
         
         # Check if we need to optimize for large object counts
-        max_objects = self.pipeline_config.max_objects_for_full_analysis
+        # Process all YOLOE detected objects - no artificial limits
+        logger.info(f"Processing all {len(filtered_objects)} YOLOE-detected objects")
         
-        if len(filtered_objects) > max_objects:
-            logger.info(f"Large scene detected ({len(filtered_objects)} objects), limiting to first {max_objects} for analysis")
-            
-            # Limit to first max_objects to maintain original detection order
-            filtered_objects = filtered_objects[:max_objects]
-            
-            original_indices_no_sort = [getattr(obj, 'original_yoloe_index', -1) for obj in filtered_objects]
-            logger.info(f"🔍 DEBUG: Processing first {max_objects} objects: {original_indices_no_sort[:10]}...")
-            logger.info(f"Limited to first {len(filtered_objects)} objects maintaining sequential order")
+        original_indices_no_sort = [getattr(obj, 'original_yoloe_index', -1) for obj in filtered_objects]
+        logger.info(f"🔍 DEBUG: Processing all objects: {original_indices_no_sort[:10]}{'...' if len(original_indices_no_sort) > 10 else ''}")
         
         logger.info(f"Prepared {len(filtered_objects)} objects for analysis")
         return filtered_objects

@@ -145,8 +145,8 @@ class EnhancedDetectionDemo:
                 enable_scene_analysis=self.config.enable_scene_analysis,
                 enable_spatial_analysis=self.config.enable_spatial_analysis,
                 batch_size=self.config.batch_size,
-                min_confidence_threshold=self.config.min_confidence_threshold,
-                max_objects_for_full_analysis=self.config.max_objects
+                min_confidence_threshold=self.config.min_confidence_threshold
+                # Removed max_objects_for_full_analysis - process all YOLOE detected objects
             )
             
             # Initialize pipeline
