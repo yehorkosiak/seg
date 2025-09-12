@@ -21,8 +21,7 @@ import numpy as np
 from dataclasses import dataclass, asdict
 
 from .context_analyzer import ContextAnalyzer
-from .grid_context_analyzer import GridContextAnalyzer
-from .clean_grid_context_analyzer import CleanGridContextAnalyzer, CleanGridConfig
+from .individual_context_analyzer import IndividualContextAnalyzer, IndividualConfig
 from .knowledge_synthesizer import KnowledgeSynthesizer
 from .object_batcher import ObjectBatcher
 
@@ -37,11 +36,8 @@ class EnhancedPipelineConfig:
     enable_spatial_analysis: bool = True
     enable_caching: bool = True
     
-    # Clean Architecture Settings (A/B tested improvements)
-    use_clean_grid_analyzer: bool = True  # Use clean approach (100% accuracy vs 0% cluttered)
-    enable_progressive_batching: bool = False  # Enable for 8.5/10 cognitive clarity
-    progressive_batch_size: int = 5  # Optimal size from A/B testing
-    enable_fallback_to_cluttered: bool = True  # Safety fallback
+    # Analysis Method Selection
+    use_individual_image_analysis: bool = True  # Individual image analysis approach
     
     # Processing parameters
     batch_size: int = 5
@@ -88,21 +84,15 @@ class EnhancedVisionPipeline:
         # Initialize pipeline components
         self.context_analyzer = ContextAnalyzer(config)
         
-        # Configure grid-based analyzer (choose clean vs cluttered based on A/B testing)
-        if self.pipeline_config.use_clean_grid_analyzer:
-            # Use clean approach: 100% accuracy, 7.0/10 cognitive clarity, 25% faster
-            clean_config = CleanGridConfig(
-                enable_progressive_batching=self.pipeline_config.enable_progressive_batching,
-                progressive_batch_size=self.pipeline_config.progressive_batch_size,
-                enable_fallback_to_cluttered=self.pipeline_config.enable_fallback_to_cluttered,
-                save_debug_images=False
-            )
-            self.grid_analyzer = CleanGridContextAnalyzer(config, clean_config)
-            logger.info("🎯 Using CleanGridContextAnalyzer (A/B tested: 100% accuracy improvement)")
+        # Configure individual image analyzer (NEW: highest accuracy approach)
+        if self.pipeline_config.use_individual_image_analysis:
+            individual_config = IndividualConfig()
+            self.individual_analyzer = IndividualContextAnalyzer(config, individual_config)
+            logger.info("🚀 Using IndividualContextAnalyzer (eliminates grid confusion for maximum accuracy)")
         else:
-            # Use cluttered approach: 0% accuracy, 3.0/10 cognitive clarity (fallback only)
-            self.grid_analyzer = GridContextAnalyzer(config)
-            logger.info("📦 Using traditional GridContextAnalyzer (cluttered bounding boxes)")
+            self.individual_analyzer = None
+        
+        # Grid analyzers removed - using individual image analysis only
         
         self.knowledge_synthesizer = EnhancedKnowledgeSynthesizer(config)
         self.object_batcher = ObjectBatcher(config)
@@ -112,7 +102,6 @@ class EnhancedVisionPipeline:
             'images_processed': 0,
             'objects_analyzed': 0,
             'scene_analyses': 0,
-            'grid_analyses': 0,
             'label_improvements': 0,
             'confidence_improvements': 0,
             'total_processing_time': 0,
@@ -170,13 +159,13 @@ class EnhancedVisionPipeline:
             results['processed_object_count'] = len(processed_objects)
             results['processing_stages']['object_preparation'] = time.time() - filter_start
             
-            # Stage 3: Revolutionary Grid-Based Analysis
-            grid_start = time.time()
-            enhanced_objects = self._run_grid_analysis(
+            # Stage 3: Advanced Object Analysis (Individual or Grid-Based)
+            analysis_start = time.time()
+            enhanced_objects = self._run_object_analysis(
                 image_path, processed_objects, scene_context
             )
-            results['grid_analysis'] = enhanced_objects
-            results['processing_stages']['grid_analysis'] = time.time() - grid_start
+            results['object_analysis'] = enhanced_objects
+            results['processing_stages']['object_analysis'] = time.time() - analysis_start
             
             # Stage 4: Knowledge Synthesis and Enhancement
             synthesis_start = time.time()
@@ -185,6 +174,12 @@ class EnhancedVisionPipeline:
             )
             results['enhanced_results'] = enhanced_results
             results['processing_stages']['knowledge_synthesis'] = time.time() - synthesis_start
+            
+            # Stage 4.5: Emergency Object Alignment Validation
+            validation_start = time.time()
+            alignment_validation = self._validate_object_alignment(yoloe_objects, enhanced_results)
+            results['alignment_validation'] = alignment_validation
+            results['processing_stages']['alignment_validation'] = time.time() - validation_start
             
             # Stage 5: Performance Analysis
             analysis_start = time.time()
@@ -375,9 +370,9 @@ class EnhancedVisionPipeline:
         
         logger.info("🔍 Preparing objects for enhanced analysis")
         
-        # CRITICAL FIX: Preserve original YOLOE indices before any filtering/sorting
+        # CRITICAL FIX: Preserve original YOLOE indices (1-based) before any filtering/sorting
         for i, obj in enumerate(yoloe_objects):
-            obj.original_yoloe_index = i
+            obj.original_yoloe_index = i + 1  # Always 1-based throughout pipeline
         
         # DEBUG: Log original indices before sorting
         original_indices_before = [getattr(obj, 'original_yoloe_index', -1) for obj in yoloe_objects]
@@ -398,34 +393,48 @@ class EnhancedVisionPipeline:
         logger.info(f"Prepared {len(filtered_objects)} objects for analysis")
         return filtered_objects
     
-    def _run_grid_analysis(
+    def _run_object_analysis(
         self, 
         image_path: str, 
         objects: List[Any], 
         scene_context: Optional[Dict[str, Any]]
     ) -> List[Dict[str, Any]]:
-        """Run revolutionary grid-based dual-context analysis"""
+        """Run advanced object analysis (individual image or grid-based)"""
         
         if not self.pipeline_config.enable_spatial_analysis or not self.vision_client:
-            logger.info("⏭️  Grid analysis disabled or no vision client")
+            logger.info("⏭️  Object analysis disabled or no vision client")
             return self._create_basic_enhanced_objects(objects)
         
-        logger.info(f"🎯 Running grid-based dual-context analysis for {len(objects)} objects")
+        # Try individual image analysis first (highest accuracy)
+        if self.pipeline_config.use_individual_image_analysis and self.individual_analyzer:
+            logger.info(f"🚀 Running individual image analysis for {len(objects)} objects")
+            
+            try:
+                enhanced_objects = self.individual_analyzer.analyze_objects_with_individual_context(
+                    image_path, objects, scene_context or {}, self.vision_client
+                )
+                
+                self.pipeline_stats['individual_analyses'] = self.pipeline_stats.get('individual_analyses', 0) + 1
+                self.pipeline_stats['objects_analyzed'] += len(enhanced_objects)
+                
+                logger.info(f"✅ Individual analysis completed for {len(enhanced_objects)} objects")
+                logger.info(f"🔍 DEBUG: First 3 enhanced objects: {[obj.get('contextual_analysis', {}).get('refined_label', 'NO_LABEL') for obj in enhanced_objects[:3]]}")
+                return enhanced_objects
+                
+            except Exception as e:
+                logger.error(f"Individual analysis failed: {e}")
+                
+                # Fallback to grid analysis if enabled
+                if self.pipeline_config.enable_fallback_to_grid:
+                    logger.warning("🔄 Falling back to grid-based analysis")
+                    return self._run_grid_analysis_fallback(image_path, objects, scene_context)
+                else:
+                    return self._create_basic_enhanced_objects(objects)
         
-        try:
-            enhanced_objects = self.grid_analyzer.analyze_objects_with_grid_context(
-                image_path, objects, scene_context or {}, self.vision_client
-            )
-            
-            self.pipeline_stats['grid_analyses'] += 1
-            self.pipeline_stats['objects_analyzed'] += len(enhanced_objects)
-            
-            logger.info(f"✅ Grid analysis completed for {len(enhanced_objects)} objects")
-            return enhanced_objects
-            
-        except Exception as e:
-            logger.error(f"Grid analysis failed: {e}")
-            return self._create_basic_enhanced_objects(objects)
+        # Use grid-based analysis if individual is disabled or unavailable
+        else:
+            return self._run_grid_analysis_fallback(image_path, objects, scene_context)
+    
     
     def _create_basic_enhanced_objects(self, objects: List[Any]) -> List[Dict[str, Any]]:
         """Create basic enhanced objects when spatial analysis is disabled"""
@@ -460,6 +469,155 @@ class EnhancedVisionPipeline:
             enhanced_objects.append(enhanced_obj)
         
         return enhanced_objects
+    
+    def _validate_object_alignment(self, yoloe_objects: List[Any], enhanced_results: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Emergency validation to detect object misalignment issues
+        
+        Args:
+            yoloe_objects: Original YOLOE detection objects
+            enhanced_results: Enhanced analysis results
+            
+        Returns:
+            Validation report with alignment status and issues
+        """
+        validation_report = {
+            'status': 'healthy',
+            'issues': [],
+            'metrics': {},
+            'recommendations': []
+        }
+        
+        enhanced_objects = enhanced_results.get('objects', [])
+        
+        # Check 1: Object count consistency
+        yoloe_count = len(yoloe_objects)
+        enhanced_count = len(enhanced_objects)
+        
+        validation_report['metrics']['yoloe_object_count'] = yoloe_count
+        validation_report['metrics']['enhanced_object_count'] = enhanced_count
+        
+        if yoloe_count != enhanced_count:
+            validation_report['status'] = 'critical'
+            validation_report['issues'].append({
+                'type': 'count_mismatch',
+                'severity': 'critical',
+                'description': f'Object count mismatch: {yoloe_count} YOLOE vs {enhanced_count} enhanced',
+                'expected': yoloe_count,
+                'actual': enhanced_count
+            })
+            validation_report['recommendations'].append('Check for object filtering or processing failures in pipeline')
+        
+        # Check 2: Original index validation
+        if enhanced_objects:
+            original_indices = [obj.get('original_yoloe_index') for obj in enhanced_objects if obj.get('original_yoloe_index') is not None]
+            expected_indices = list(range(1, yoloe_count + 1))  # 1-based indexing
+            
+            missing_indices = set(expected_indices) - set(original_indices)
+            duplicate_indices = []
+            
+            # Check for duplicates
+            seen_indices = set()
+            for idx in original_indices:
+                if idx in seen_indices:
+                    duplicate_indices.append(idx)
+                else:
+                    seen_indices.add(idx)
+            
+            if missing_indices:
+                validation_report['status'] = 'critical' if validation_report['status'] != 'critical' else 'critical'
+                validation_report['issues'].append({
+                    'type': 'missing_indices',
+                    'severity': 'critical',
+                    'description': f'Missing original_yoloe_index values: {sorted(missing_indices)}',
+                    'missing_indices': list(missing_indices)
+                })
+                validation_report['recommendations'].append('Verify original_yoloe_index preservation in all pipeline stages')
+            
+            if duplicate_indices:
+                validation_report['status'] = 'critical'
+                validation_report['issues'].append({
+                    'type': 'duplicate_indices',
+                    'severity': 'critical', 
+                    'description': f'Duplicate original_yoloe_index values: {duplicate_indices}',
+                    'duplicate_indices': duplicate_indices
+                })
+                validation_report['recommendations'].append('Check for object duplication in processing pipeline')
+        
+        # Check 3: Bounding box consistency (if available)
+        geometric_mismatches = 0
+        bbox_tolerance = 0.1  # 10% tolerance for bounding box differences
+        
+        for i, yoloe_obj in enumerate(yoloe_objects):
+            yoloe_bbox = getattr(yoloe_obj, 'bbox', None)
+            if not yoloe_bbox:
+                continue
+                
+            # Find corresponding enhanced object by original_yoloe_index
+            target_index = i + 1  # Convert to 1-based
+            enhanced_obj = next((obj for obj in enhanced_objects 
+                               if obj.get('original_yoloe_index') == target_index), None)
+            
+            if enhanced_obj and enhanced_obj.get('bbox'):
+                enhanced_bbox = enhanced_obj['bbox']
+                
+                # Calculate bounding box similarity
+                overlap = self._calculate_bbox_similarity(yoloe_bbox, enhanced_bbox)
+                
+                if overlap < (1.0 - bbox_tolerance):
+                    geometric_mismatches += 1
+                    validation_report['issues'].append({
+                        'type': 'geometric_mismatch',
+                        'severity': 'warning',
+                        'object_index': target_index,
+                        'description': f'Bounding box mismatch for object {target_index}',
+                        'overlap_score': overlap,
+                        'yoloe_bbox': yoloe_bbox,
+                        'enhanced_bbox': enhanced_bbox
+                    })
+        
+        if geometric_mismatches > 0:
+            if validation_report['status'] == 'healthy':
+                validation_report['status'] = 'degraded'
+            validation_report['metrics']['geometric_mismatches'] = geometric_mismatches
+            validation_report['recommendations'].append(f'Review geometric consistency for {geometric_mismatches} objects')
+        
+        # Log validation results
+        if validation_report['status'] == 'critical':
+            logger.error(f"🚨 CRITICAL: Object alignment validation failed with {len(validation_report['issues'])} issues")
+            for issue in validation_report['issues']:
+                logger.error(f"  - {issue['type']}: {issue['description']}")
+        elif validation_report['status'] == 'degraded':
+            logger.warning(f"⚠️ Object alignment validation found {len(validation_report['issues'])} issues")
+        else:
+            logger.info("✅ Object alignment validation passed")
+        
+        return validation_report
+    
+    def _calculate_bbox_similarity(self, bbox1: List[float], bbox2: List[float]) -> float:
+        """Calculate IoU similarity between two bounding boxes"""
+        try:
+            x1_1, y1_1, x2_1, y2_1 = bbox1
+            x1_2, y1_2, x2_2, y2_2 = bbox2
+            
+            # Calculate intersection
+            x1_i = max(x1_1, x1_2)
+            y1_i = max(y1_1, y1_2)
+            x2_i = min(x2_1, x2_2)
+            y2_i = min(y2_1, y2_2)
+            
+            if x2_i <= x1_i or y2_i <= y1_i:
+                return 0.0
+            
+            intersection = (x2_i - x1_i) * (y2_i - y1_i)
+            area1 = (x2_1 - x1_1) * (y2_1 - y1_1)
+            area2 = (x2_2 - x1_2) * (y2_2 - y1_2)
+            union = area1 + area2 - intersection
+            
+            return intersection / union if union > 0 else 0.0
+            
+        except (ValueError, IndexError, ZeroDivisionError):
+            return 0.0
     
     def _synthesize_enhanced_knowledge(
         self, 
@@ -662,7 +820,7 @@ class EnhancedVisionPipeline:
         basic_objects = []
         for i, obj in enumerate(yoloe_objects):
             basic_obj = {
-                'id': i,
+                'id': i + 1,  # 1-based indexing throughout pipeline
                 'bbox': getattr(obj, 'bbox', [0, 0, 0, 0]),
                 'original_label': getattr(obj, 'yoloe_class', 'unknown'),
                 'refined_label': getattr(obj, 'yoloe_class', 'unknown'),
@@ -672,6 +830,7 @@ class EnhancedVisionPipeline:
                 'spatial_analysis': f'Pipeline error: {error_msg}',
                 'contextual_clues': ['Pipeline processing failed'],
                 'reasoning': f'Fallback to YOLOE only due to: {error_msg}',
+                'original_yoloe_index': getattr(obj, 'original_yoloe_index', i + 1),  # CRITICAL: Include for mapping
                 'label_source': 'fallback'
             }
             basic_objects.append(basic_obj)
@@ -720,7 +879,6 @@ class EnhancedVisionPipeline:
         
         combined_stats = {
             'pipeline_stats': self.pipeline_stats.copy(),
-            'grid_analyzer_stats': grid_stats,
             'configuration': asdict(self.pipeline_config)
         }
         
@@ -730,7 +888,7 @@ class EnhancedVisionPipeline:
         """Reset all pipeline statistics"""
         
         self.pipeline_stats = {key: 0 for key in self.pipeline_stats}
-        self.grid_analyzer.reset_statistics()
+        # Grid analyzer removed
         
         logger.info("📊 Pipeline statistics reset")
 
@@ -832,6 +990,7 @@ class EnhancedKnowledgeSynthesizer(KnowledgeSynthesizer):
         }
         
         logger.info(f"✅ Enhanced knowledge synthesis: {enhancement_metrics['label_changes']} label improvements")
+        logger.info(f"🔍 DEBUG: Final objects sample - {[obj.get('refined_label', 'NO_LABEL') for obj in final_objects[:5]]} (showing first 5 of {len(final_objects)})")
         return results
     
     def _calculate_comprehensive_metrics(
@@ -954,7 +1113,7 @@ class EnhancedKnowledgeSynthesizer(KnowledgeSynthesizer):
         
         stats = {
             'pipeline_config': asdict(self.config),
-            'architecture': 'clean' if self.config.use_clean_grid_analyzer else 'cluttered',
+            'architecture': 'individual_image_only',
             'progressive_batching_enabled': self.config.enable_progressive_batching
         }
         
@@ -984,11 +1143,11 @@ class EnhancedKnowledgeSynthesizer(KnowledgeSynthesizer):
         # Overall performance summary
         stats['performance_summary'] = {
             'recommended_config': {
-                'use_clean_grid_analyzer': True,
+                'use_individual_image_analysis': True,
                 'enable_progressive_batching': True,
-                'progressive_batch_size': 5
+                'progressive_batch_size': 4
             },
-            'a_b_test_winner': 'clean_architecture',
+            'architecture': 'individual_image_only',
             'deployment_status': 'production_ready'
         }
         

@@ -9,12 +9,14 @@ This module provides intelligent object recognition by combining:
 
 from .pipeline import VisionPipeline
 from .context_analyzer import ContextAnalyzer
+from .individual_context_analyzer import IndividualContextAnalyzer
 from .object_batcher import ObjectBatcher
 from .knowledge_synthesizer import KnowledgeSynthesizer
 
 __all__ = [
     'VisionPipeline',
-    'ContextAnalyzer', 
+    'ContextAnalyzer',
+    'IndividualContextAnalyzer',
     'ObjectBatcher',
     'KnowledgeSynthesizer'
 ]

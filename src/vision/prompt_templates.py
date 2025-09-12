@@ -62,9 +62,9 @@ Keep descriptions concise and factual. This format is required for automated par
 
 ANALYSIS APPROACH:
 For each object in this batch:
-1. Examine the object crop for detailed visual characteristics
-2. Consider where this object would logically appear in the scene
-3. Use scene context for accurate identification
+1. FIND the cropped object in the clean scene image first
+2. Note its spatial relationships (what it's sitting on, next to, under, etc.)
+3. Use both the crop details AND scene positioning to identify what it is
 
 RESPONSE FORMAT (MANDATORY - FOLLOW EXACTLY):
 Object 1: [concise identification - max 4 words]
@@ -130,14 +130,17 @@ IMAGE 2 (GRID): {batch_size} object crops arranged in grid format (numbered 1-{b
         """Get scene-specific identification guidelines"""
         
         guidelines = {
-            'kitchen': """- Distinguish carefully between similar appliances:
+            'kitchen': """- Pay SPECIAL ATTENTION to what objects are sitting ON TOP OF other objects
+- Consider spatial relationships: items resting on appliances may be cookware, not appliances themselves
+- Distinguish carefully between similar appliances:
   * Air fryers: compact, basket design, typically black/silver
   * Coffee makers: glass carafe, brewing mechanism, different profile
   * Toaster ovens: glass front door, heating elements visible
+  * Baking trays/pans: flat, dark, often sitting ON TOP OF toaster ovens or counters
   * Dishwashers: large built-in units with handles
   * Floor mats: flat, textured, on ground level
-- Use spatial context: counter vs floor vs built-in positioning
-- Look for distinctive features like glass doors, baskets, handles""",
+- Use spatial context: counter vs floor vs built-in positioning vs sitting on other objects
+- Look for distinctive features like glass doors, baskets, handles, flat surfaces""",
             
             'living_room': """- Focus on furniture vs decorative items:
   * Sofas/chairs: seating furniture with cushions
@@ -195,6 +198,199 @@ IMAGE 2 (GRID): {batch_size} object crops arranged in grid format (numbered 1-{b
             'object_relationships': 'Objects arranged in typical indoor layout',
             'context_clues': 'Indoor lighting and furniture placement'
         }
+
+    @staticmethod
+    def build_context_free_batch_prompt(batch_objects: List[Any], batch_idx: int) -> str:
+        """Build context-free batch analysis prompt that eliminates scene bias"""
+        
+        batch_size = len(batch_objects)
+        
+        prompt = f"""TASK: Identify {batch_size} objects by analyzing their visual characteristics (Batch {batch_idx + 1}).
+
+IMAGES:
+- IMAGE 1 (FULL SCENE): Complete view for spatial reference and object location
+- IMAGE 2 (OBJECT CROPS): {batch_size} objects cropped for focused examination (numbered 1-{batch_size})
+
+ANALYSIS APPROACH:
+For each object in this batch:
+1. LOCATE the cropped object in the full scene image
+2. EXAMINE its physical characteristics: shape, material, size, connectors, edges, texture, function indicators
+3. IDENTIFY what it actually is based on VISUAL EVIDENCE, not assumptions about location or surroundings
+
+IDENTIFICATION PRINCIPLES:
+🔍 VISUAL CHARACTERISTICS FIRST:
+- Material: metal, plastic, rubber, fabric, ceramic, glass, wood
+- Shape: flat, cylindrical, rectangular, curved, flexible, rigid
+- Function indicators: connectors, plugs, handles, buttons, ports, heating elements, screens
+- Size and proportions relative to surroundings
+- Color, texture patterns, surface finish
+
+🚫 AVOID LOCATION BIAS:
+- Don't assume objects are related to their surroundings (cables in kitchen ≠ cooking equipment)
+- Base identification on what you SEE, not where you see it
+- Consider that any type of object can appear in any room
+- Look for actual object characteristics, not environmental expectations
+
+COMMON OBJECT CATEGORIES:
+• Electronics: cables, chargers, devices, power strips, adapters, wires
+• Kitchen: appliances, cookware, utensils, food containers
+• Cleaning: supplies, sponges, cloths, brushes, bottles
+• Household: decorative items, storage containers, tools, furniture
+• Personal: items, accessories, books, technology
+
+RESPONSE FORMAT (MANDATORY):
+Object 1: [concise identification - max 4 words]
+Object 2: [concise identification - max 4 words]
+{'Object 3: [concise identification - max 4 words]' if batch_size > 2 else ''}
+{'Object 4: [concise identification - max 4 words]' if batch_size > 3 else ''}
+{'Object 5: [concise identification - max 4 words]' if batch_size > 4 else ''}
+{'Object 6: [concise identification - max 4 words]' if batch_size > 5 else ''}
+
+CRITICAL REQUIREMENTS:
+✅ Use EXACTLY the format "Object N: [identification]"  
+✅ Keep identifications under 4 words (e.g. "Power cable", "Stainless steel sink", "Fabric cleaning cloth")
+✅ NO additional text, explanations, or formatting beyond the required lines
+✅ NO bold (**), italics, brackets, or special characters
+✅ Base identification on VISUAL CHARACTERISTICS, not location assumptions
+
+VISUAL IDENTIFICATION EXAMPLES:
+✅ Dark flexible cable with connectors → "Power cable" or "USB cable"
+✅ Flat metal rectangle with raised edges → "Baking sheet" or "Metal tray"  
+✅ Soft fabric with cleaning texture → "Cleaning cloth" or "Kitchen towel"
+✅ Hard plastic with buttons/screen → "Electronic device" or "Remote control"
+✅ Cylindrical with grip and spout → "Water bottle" or "Spray bottle"
+
+REMEMBER: Identify based on what you SEE, not where you see it. Your response must contain EXACTLY {batch_size} lines in the format "Object N: [name]". Nothing else."""
+
+        return prompt
+
+
+class IndividualImagePromptTemplates:
+    """Prompt templates optimized for individual image analysis"""
+    
+    @staticmethod
+    def build_individual_image_prompt(
+        num_objects: int,
+        scene_context: Dict[str, Any],
+        batch_idx: int = 0
+    ) -> str:
+        """Build individual image analysis prompt for multi-image processing"""
+        
+        scene_type = scene_context.get('scene_type', 'indoor space')
+        scene_desc = scene_context.get('description', 'General indoor environment')
+        activity = scene_context.get('activity', 'various activities')
+        num_images = num_objects + 1  # objects + 1 scene context
+        
+        prompt = f"""INDIVIDUAL IMAGE ANALYSIS - High Accuracy Object Identification (Batch {batch_idx + 1})
+
+SCENE CONTEXT:
+- Scene Type: {scene_type}
+- Description: {scene_desc}  
+- Primary Activity: {activity}
+
+MULTI-IMAGE ANALYSIS APPROACH:
+IMAGE 1 (SCENE CONTEXT): Complete scene showing spatial relationships and environment
+IMAGES 2-{num_images} (INDIVIDUAL OBJECTS): Each shows one object in high-resolution detail
+
+ANALYSIS METHOD:
+For each individual object (Images 2-{num_images}):
+1. Use IMAGE 1 (scene) to understand environmental context and spatial relationships
+2. Examine the individual object image for detailed characteristics, materials, features
+3. Combine scene context with object details for accurate identification
+4. Consider typical objects found in this type of environment
+
+RESPONSE FORMAT (MANDATORY - FOLLOW EXACTLY):
+Object 1: [concise identification - max 3 words]
+Object 2: [concise identification - max 3 words]
+Object 3: [concise identification - max 3 words]
+{'Object 4: [concise identification - max 3 words]' if num_objects > 3 else ''}
+{'Object 5: [concise identification - max 3 words]' if num_objects > 4 else ''}
+{'Object 6: [concise identification - max 3 words]' if num_objects > 5 else ''}
+
+CRITICAL REQUIREMENTS:
+✅ Use EXACTLY the format "Object N: [identification]"  
+✅ Keep identifications under 3 words maximum (e.g. "Air fryer", "Kitchen sink", "Floor mat")
+✅ NO additional text, explanations, or formatting beyond the required lines
+✅ NO bold (**), italics, brackets, or special characters
+✅ NO section headers, context explanations, or additional paragraphs
+
+IDENTIFICATION FOCUS:
+{IndividualImagePromptTemplates._get_scene_specific_guidelines(scene_type)}
+
+ADVANTAGES OF INDIVIDUAL IMAGE ANALYSIS:
+- Each object gets full attention with high-resolution detail
+- No grid confusion or spatial mapping errors
+- Direct object-to-identification correlation
+- Better material and feature recognition
+- Scene context provides environmental clues without interference
+
+Your response must contain EXACTLY {num_objects} lines in the format "Object N: [name]". Nothing else."""
+        
+        return prompt
+    
+    @staticmethod
+    def _get_scene_specific_guidelines(scene_type: str) -> str:
+        """Get scene-specific identification guidelines for individual analysis"""
+        
+        guidelines = {
+            'kitchen': """- Focus on appliance details: air fryers have baskets, coffee makers have glass carafes
+- Consider positioning: countertop vs built-in vs floor-level items
+- Look for distinguishing features: glass doors, heating elements, handles, spouts
+- Material analysis: stainless steel, plastic, ceramic, silicone
+- Size context: large appliances vs small tools vs cookware""",
+            
+            'living_room': """- Distinguish furniture vs electronics vs decor
+- Size analysis: large furniture vs small accessories  
+- Material focus: fabric, wood, metal, plastic
+- Function indicators: screens, buttons, cushions, storage
+- Placement context: floor-level vs table-top vs wall-mounted""",
+            
+            'bedroom': """- Furniture vs personal items vs electronics
+- Storage vs seating vs sleeping items
+- Material analysis: wood, fabric, metal construction
+- Size relationships: large furniture vs small accessories
+- Function analysis: storage, comfort, personal use""",
+            
+            'office': """- Work equipment vs furniture vs storage
+- Technology focus: screens, keyboards, cables, devices
+- Material analysis: metal, plastic, wood, fabric
+- Function indicators: work tools vs storage vs comfort items
+- Size context: desktop vs portable vs furniture scale"""
+        }
+        
+        return guidelines.get(scene_type, """- Analyze material composition and surface textures
+- Consider size relationships and proportional context  
+- Look for functional indicators: buttons, handles, connectors
+- Use environmental context to inform likely object types
+- Focus on distinctive visual characteristics and features""")
+    
+    @staticmethod
+    def validate_individual_response_format(response: str, expected_objects: int) -> bool:
+        """Validate that response follows individual image format requirements"""
+        lines = [line.strip() for line in response.split('\n') if line.strip()]
+        
+        # Check correct number of lines
+        if len(lines) != expected_objects:
+            logger.warning(f"Response has {len(lines)} lines, expected {expected_objects}")
+            return False
+        
+        # Check format of each line
+        import re
+        for i, line in enumerate(lines):
+            expected_pattern = f"Object {i+1}:"
+            if not line.startswith(expected_pattern):
+                logger.warning(f"Line {i+1} doesn't match expected format: {line}")
+                return False
+            
+            # Check identification length
+            identification = line.split(':', 1)[1].strip() if ':' in line else ""
+            if len(identification.split()) > 3:
+                logger.warning(f"Identification too long: {identification}")
+                return False
+        
+        return True
+
+
 
 class SceneContextParser:
     """Robust parser for scene analysis responses with standardized output"""

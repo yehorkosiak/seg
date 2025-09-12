@@ -78,21 +78,17 @@ vision_config = VisionConfig(
     max_scene_objects=30           # Skip scene analysis for large scenes
 )
 
-# Enhanced Pipeline configuration for spatial contextual analysis with Clean Architecture
+# Enhanced Pipeline configuration for spatial contextual analysis with Individual Image Analysis
 enhanced_config = EnhancedPipelineConfig(
     enable_scene_analysis=True,
     enable_spatial_analysis=True,
     enable_caching=True,
     
-    # Clean Architecture Settings (A/B tested improvements)
-    use_clean_grid_analyzer=True,  # 100% accuracy vs 0% cluttered
-    enable_progressive_batching=True,  # Enable for maximum clarity (8.5/10) and better accuracy
-    progressive_batch_size=6,  # Optimal size for accuracy vs efficiency balance
-    enable_fallback_to_cluttered=True,  # Safety fallback
+    # Individual Image Analysis (highest accuracy)
+    use_individual_image_analysis=True,
     
     batch_size=4,
     min_confidence_threshold=0.1,
-    # Removed max_objects_for_full_analysis - process all YOLOE detected objects
     api_timeout=30,
     max_retries=3,
     rate_limit_delay=0.5
@@ -122,6 +118,95 @@ if vision_config.api_key:
         logger.warning(f"⚠️  Enhanced Vision pipeline initialization failed: {e}")
 else:
     logger.info("ℹ️  GPT Vision disabled (no API key found)")
+
+# Helper methods for object alignment fixes
+def _find_matching_enhanced_object(detection_index: int, detection_bbox: list, vision_objects: list) -> dict:
+    """
+    Enhanced object matching with geometric validation fallback
+    
+    Args:
+        detection_index: 0-based detection index
+        detection_bbox: [x1, y1, x2, y2] bounding box coordinates
+        vision_objects: List of enhanced vision objects
+        
+    Returns:
+        Matching enhanced object or None
+    """
+    # Primary strategy: Match by original_yoloe_index (1-based)
+    target_index = detection_index + 1  # Convert to 1-based
+    
+    for v_obj in vision_objects:
+        if v_obj.get('original_yoloe_index') == target_index:
+            logger.info(f"🎯 Found exact index match for object {target_index}")
+            return v_obj
+    
+    # Fallback strategy: Geometric matching using bounding box overlap
+    logger.warning(f"⚠️ No index match for object {target_index}, trying geometric matching")
+    
+    best_match = None
+    best_overlap = 0.0
+    overlap_threshold = 0.6  # Minimum 60% overlap required
+    
+    for v_obj in vision_objects:
+        enhanced_bbox = v_obj.get('bbox', [])
+        if enhanced_bbox and len(enhanced_bbox) == 4:
+            overlap = _calculate_bbox_overlap(detection_bbox, enhanced_bbox)
+            if overlap > best_overlap and overlap > overlap_threshold:
+                best_match = v_obj
+                best_overlap = overlap
+                logger.info(f"🔄 Geometric match candidate: object {v_obj.get('original_yoloe_index')} with {overlap:.2f} overlap")
+    
+    if best_match:
+        logger.info(f"✅ Using geometric match with {best_overlap:.2f} overlap for detection {detection_index}")
+        # Update the matched object to have correct mapping
+        best_match['geometric_match'] = True
+        best_match['geometric_overlap'] = best_overlap
+        return best_match
+    else:
+        logger.error(f"❌ No suitable match found for detection {detection_index}")
+        return None
+
+def _calculate_bbox_overlap(bbox1: list, bbox2: list) -> float:
+    """
+    Calculate Intersection over Union (IoU) overlap between two bounding boxes
+    
+    Args:
+        bbox1: [x1, y1, x2, y2] first bounding box
+        bbox2: [x1, y1, x2, y2] second bounding box
+        
+    Returns:
+        IoU overlap ratio (0.0 to 1.0)
+    """
+    try:
+        x1_1, y1_1, x2_1, y2_1 = bbox1
+        x1_2, y1_2, x2_2, y2_2 = bbox2
+        
+        # Calculate intersection coordinates
+        x1_i = max(x1_1, x1_2)
+        y1_i = max(y1_1, y1_2)
+        x2_i = min(x2_1, x2_2)
+        y2_i = min(y2_1, y2_2)
+        
+        # Check if there's any intersection
+        if x2_i <= x1_i or y2_i <= y1_i:
+            return 0.0
+        
+        # Calculate intersection area
+        intersection_area = (x2_i - x1_i) * (y2_i - y1_i)
+        
+        # Calculate areas of both boxes
+        area1 = (x2_1 - x1_1) * (y2_1 - y1_1)
+        area2 = (x2_2 - x1_2) * (y2_2 - y1_2)
+        
+        # Calculate union area
+        union_area = area1 + area2 - intersection_area
+        
+        # Return IoU
+        return intersection_area / union_area if union_area > 0 else 0.0
+        
+    except (ValueError, IndexError, ZeroDivisionError) as e:
+        logger.error(f"Error calculating bbox overlap: {e}")
+        return 0.0
 
 @app.route('/')
 def index():
@@ -226,21 +311,22 @@ def upload_image():
                         first_obj = vision_objects[0]
                         logger.info(f"🔍 DEBUG: First enhanced object keys: {list(first_obj.keys())}")
                 
-                # CRITICAL FIX: Find enhanced object by original_yoloe_index instead of sequential id
-                vision_obj = None
-                for v_obj in vision_objects:
-                    if v_obj.get('original_yoloe_index') == i:
-                        vision_obj = v_obj
-                        break
+                # CRITICAL FIX: Enhanced object matching with geometric validation fallback
+                vision_obj = _find_matching_enhanced_object(i, detection['bbox'], vision_objects)
                 
                 # DEBUG: Log when object is not found
                 if not vision_obj:
-                    logger.warning(f"🔍 DEBUG: No enhanced data found for YOLOE object {i}")
+                    logger.warning(f"🔍 DEBUG: No enhanced data found for YOLOE object {i} after index and geometric matching")
                 
                 if vision_obj:
+                    # TEMPORARY DEBUG: Add object number to name for troubleshooting
+                    object_number = vision_obj.get('original_yoloe_index', i + 1)
+                    refined_label = vision_obj.get('refined_label', detection['class_name'])
+                    debug_name = f"[#{object_number}] {refined_label}"
+                    
                     enhanced_data = {
                         'vision_description': vision_obj.get('spatial_analysis', ''),
-                        'enhanced_name': vision_obj.get('refined_label', detection['class_name']),
+                        'enhanced_name': debug_name,  # Temporary debug format
                         'category': 'Object',  # Can be enhanced based on refined label
                         'vision_confidence': vision_obj.get('combined_confidence', detection['confidence']),
                         'name_source': vision_obj.get('label_source', 'yoloe'),
@@ -250,6 +336,12 @@ def upload_image():
                         },
                         'processing_status': 'completed'
                     }
+            
+            # TEMPORARY DEBUG: Ensure all objects show their number for troubleshooting
+            if 'enhanced_name' not in enhanced_data:
+                # Fallback case - no vision enhancement available
+                debug_name = f"[#{i + 1}] {detection['class_name']}"
+                enhanced_data['enhanced_name'] = debug_name
             
             cropped_objects.append({
                 'id': i,

@@ -87,9 +87,62 @@ class ObjectBatcher:
         
         return prioritized
     
+    def create_individual_object_images(self, images: List[np.ndarray]) -> List[np.ndarray]:
+        """
+        Prepare individual object images for multi-image API processing
+        
+        Args:
+            images: List of cropped object images
+            
+        Returns:
+            List of processed individual object images (max 6)
+        """
+        if not images:
+            return []
+        
+        # Limit to 6 objects for API constraints (6 objects + 1 context = 7 total)
+        max_objects = 6
+        limited_images = images[:max_objects]
+        
+        # Standard size for consistent processing
+        target_size = 512  # Higher resolution for better object detail
+        processed_images = []
+        
+        for i, img in enumerate(limited_images):
+            if img is None or img.size == 0:
+                continue
+                
+            h, w = img.shape[:2]
+            
+            # Calculate aspect-preserving resize
+            if h > w:
+                new_h = target_size
+                new_w = int(w * target_size / h)
+            else:
+                new_w = target_size
+                new_h = int(h * target_size / w)
+            
+            # Resize maintaining aspect ratio
+            pil_img = Image.fromarray(img)
+            resized = pil_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+            
+            # Center on neutral background
+            canvas = Image.new('RGB', (target_size, target_size), (245, 245, 245))  # Light gray
+            x_offset = (target_size - new_w) // 2
+            y_offset = (target_size - new_h) // 2
+            canvas.paste(resized, (x_offset, y_offset))
+            
+            processed_images.append(np.array(canvas))
+        
+        logger.info(f"Prepared {len(processed_images)} individual object images for API processing")
+        return processed_images
+
     def create_object_grid(self, images: List[np.ndarray]) -> np.ndarray:
         """
-        Create a grid image from multiple object images
+        DEPRECATED: Create a grid image from multiple object images
+        
+        This method is maintained for backward compatibility but is being phased out
+        in favor of individual image processing for better GPT Vision accuracy.
         
         Args:
             images: List of cropped object images
@@ -97,6 +150,8 @@ class ObjectBatcher:
         Returns:
             Grid image combining all objects
         """
+        logger.warning("create_object_grid is deprecated. Use create_individual_object_images for better accuracy.")
+        
         if not images:
             return np.zeros((100, 100, 3), dtype=np.uint8)
         
