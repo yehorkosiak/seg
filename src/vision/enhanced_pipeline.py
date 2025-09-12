@@ -32,12 +32,13 @@ logger = logging.getLogger(__name__)
 class EnhancedPipelineConfig:
     """Configuration for enhanced vision pipeline"""
     # Pipeline control
-    enable_scene_analysis: bool = True
+    enable_scene_analysis: bool = False           # Disabled by default for simplified prompting
     enable_spatial_analysis: bool = True
     enable_caching: bool = True
+    enable_simplified_prompting: bool = True      # Use simplified prompting without scene bias
     
     # Analysis Method Selection
-    use_individual_image_analysis: bool = True  # Individual image analysis approach
+    use_individual_image_analysis: bool = True    # Individual image analysis approach
     
     # Processing parameters
     batch_size: int = 5

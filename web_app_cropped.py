@@ -78,11 +78,12 @@ vision_config = VisionConfig(
     max_scene_objects=30           # Skip scene analysis for large scenes
 )
 
-# Enhanced Pipeline configuration for spatial contextual analysis with Individual Image Analysis
+# Enhanced Pipeline configuration with simplified prompting for reduced noise/bias
 enhanced_config = EnhancedPipelineConfig(
-    enable_scene_analysis=True,
+    enable_scene_analysis=False,              # Disabled for simplified prompting
     enable_spatial_analysis=True,
     enable_caching=True,
+    enable_simplified_prompting=True,         # Use simplified prompting without scene bias
     
     # Individual Image Analysis (highest accuracy)
     use_individual_image_analysis=True,

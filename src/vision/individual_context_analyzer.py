@@ -318,14 +318,12 @@ class IndividualContextAnalyzer:
             return {}
     
     def _build_individual_context_prompt(self, num_objects: int, scene_context: Dict[str, Any], start_index: int = 1) -> str:
-        """Build comprehensive prompt for individual context analysis with explicit object-to-image mapping"""
+        """Build simplified individual image analysis prompt focused on visual identification"""
         
-        scene_type = scene_context.get('scene_type', 'unknown')
-        scene_desc = scene_context.get('description', '')
         num_images = num_objects + 1  # objects + 1 scene context
         
         # Build explicit object-to-image mapping
-        image_mapping = "IMAGE 1: Scene context showing complete scene\n"
+        image_mapping = "IMAGE 1: Complete scene showing all objects\n"
         for i in range(num_objects):
             global_object_id = start_index + i
             image_mapping += f"IMAGE {i + 2}: Object {global_object_id} (cropped from the scene above)\n"
@@ -334,46 +332,24 @@ class IndividualContextAnalyzer:
         response_format = ""
         for i in range(num_objects):
             global_object_id = start_index + i
-            response_format += f"Object {global_object_id}: [accurate identification]\n"
+            response_format += f"Object {global_object_id}: [specific object name]\n"
         
-        prompt = f"""You are analyzing {num_objects} objects using INDIVIDUAL IMAGE ANALYSIS for maximum accuracy.
+        prompt = f"""You are analyzing {num_objects} objects using individual segmented images along with the complete scene image.
 
-SCENE CONTEXT:
-- Scene Type: {scene_type}
-- Description: {scene_desc}
-- Activity: {scene_context.get('activity', 'unknown')}
-
-EXPLICIT IMAGE-TO-OBJECT MAPPING:
 {image_mapping.strip()}
 
-ANALYSIS APPROACH:
-For each individual object image (Images 2-{num_images}):
-1. Use SCENE IMAGE (Image 1) to understand the overall context and environment
-2. Examine INDIVIDUAL OBJECT IMAGE for detailed characteristics, materials, and features
-3. Combine scene context with object details for accurate identification
-4. CRITICAL: Respond using the EXACT object ID shown in the image mapping above
+For each individual object (Images 2-{num_images}):
+1. Examine the cropped object image for detailed characteristics
+2. Locate this same object in the complete scene image (Image 1)
+3. Identify the object
 
-RESPONSE FORMAT:
-Provide exactly this format using the correct object IDs:
-
+Response format:
 {response_format.strip()}
 
-IDENTIFICATION GUIDELINES:
-- Be specific (e.g., "kitchen sink" not "object")  
-- Use scene context to inform identification (environment provides important clues)
-- Focus on object details visible in individual images
-- Consider functional relationships and typical use patterns
-- If genuinely uncertain, say "unknown" rather than guess
-- CRITICAL: Use the exact Object IDs specified above (Object {start_index} through Object {start_index + num_objects - 1})
-
-CRITICAL REQUIREMENTS:
-- Each object gets dedicated attention with its individual high-resolution image
-- Use the EXACT object IDs from the image mapping - no generic Object 1, 2, 3, 4
-- Direct object-to-identification correlation using specified IDs
-- Use both scene context AND individual object details for best accuracy
-- Respond with exactly {num_objects} object identifications using correct IDs
-
-Focus on accuracy through detailed individual examination combined with scene context."""
+Guidelines:
+- Be specific (e.g., "Air Fryer" not just "Appliance")
+- Use proper title casing
+- Always provide your best guess, even if uncertain"""
         
         return prompt
     
