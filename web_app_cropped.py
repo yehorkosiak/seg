@@ -120,6 +120,90 @@ if vision_config.api_key:
 else:
     logger.info("ℹ️  GPT Vision disabled (no API key found)")
 
+def classify_objects(object_names):
+    """
+    Simple LLM-based classification of objects into categories and Personal/Structural types.
+    
+    Args:
+        object_names: List of object names to classify
+        
+    Returns:
+        Dict mapping object names to their classification data
+    """
+    if not vision_client or not object_names:
+        logger.info("🏷️ Classification skipped (no API key or no objects)")
+        return {}
+    
+    try:
+        # Create the classification prompt
+        prompt = f"""Classify these household objects into categories and determine if they are Personal or Structural items.
+
+Objects to classify: {', '.join(object_names)}
+
+For each object, respond with JSON in this exact format:
+[
+  {{
+    "object_name": "exact_object_name_from_list",
+    "category": "Electronics|Furniture|Appliances|Kitchenware|Decor|Tools|Other",
+    "classification": "Personal|Structural"
+  }}
+]
+
+Categories:
+- Electronics: TV, laptop, phone, gaming devices
+- Furniture: sofa, chair, table, bed
+- Appliances: refrigerator, microwave, oven, washing machine
+- Kitchenware: plates, cups, utensils, cookware
+- Decor: paintings, vases, plants, decorative items
+- Tools: drill, hammer, repair equipment
+- Other: items that don't fit above categories
+
+Classification rules:
+- Personal: Items typically owned/used by individuals (phone, clothes, personal electronics, books)
+- Structural: Items that belong to/are part of the house (built-in appliances, fixtures, large furniture)
+
+Respond only with the JSON array, no other text."""
+
+        logger.info(f"🏷️ Classifying {len(object_names)} objects: {object_names}")
+        
+        response = vision_client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "user", "content": prompt}
+            ],
+            max_tokens=1000,
+            temperature=0.1
+        )
+        
+        # Parse the JSON response
+        import json
+        content = response.choices[0].message.content.strip()
+        
+        # Clean up any markdown formatting
+        if content.startswith('```json'):
+            content = content[7:]
+        if content.endswith('```'):
+            content = content[:-3]
+        content = content.strip()
+        
+        classifications = json.loads(content)
+        
+        # Convert to lookup dict
+        result = {}
+        for item in classifications:
+            obj_name = item.get('object_name', '')
+            result[obj_name] = {
+                'category': item.get('category', 'Other'),
+                'classification': item.get('classification', 'Personal')
+            }
+        
+        logger.info(f"✅ Successfully classified {len(result)} objects")
+        return result
+        
+    except Exception as e:
+        logger.warning(f"⚠️ Classification failed: {e}")
+        return {}
+
 # Helper methods for object alignment fixes
 def _find_matching_enhanced_object(detection_index: int, detection_bbox: list, vision_objects: list) -> dict:
     """
@@ -243,6 +327,8 @@ def upload_image():
         detector = YOLOEDetector(confidence_threshold=confidence)
         yoloe_results = detector.detect_image(filepath, prompt_type='free')
         
+        # We'll classify objects after vision enhancement to use better names
+        
         # Load original image
         original_img = cv2.imread(filepath)
         original_rgb = cv2.cvtColor(original_img, cv2.COLOR_BGR2RGB)
@@ -266,6 +352,20 @@ def upload_image():
                 logger.info("✅ Enhanced Vision analysis completed")
             except Exception as e:
                 logger.warning(f"⚠️ Enhanced Vision analysis failed, falling back to YOLOE only: {e}")
+        
+        # Get enhanced object names for classification
+        enhanced_names = []
+        if vision_enhanced_results and 'enhanced_results' in vision_enhanced_results:
+            enhanced_objects = vision_enhanced_results['enhanced_results'].get('objects', [])
+            enhanced_names = [obj.get('refined_label', '') 
+                            for obj in enhanced_objects if obj.get('refined_label')]
+        
+        # Fallback to YOLOE names if no enhanced names available
+        if not enhanced_names:
+            enhanced_names = [det['class_name'] for det in yoloe_results['detections']]
+        
+        # Run simple LLM classification using the enhanced names
+        classifications = classify_objects(enhanced_names)
         
         # Extract cropped images for each detection
         cropped_objects = []
@@ -344,6 +444,10 @@ def upload_image():
                 debug_name = f"[#{i + 1}] {detection['class_name']}"
                 enhanced_data['enhanced_name'] = debug_name
             
+            # Add classification data using enhanced name
+            enhanced_name = enhanced_names[i] if i < len(enhanced_names) else detection['class_name']
+            classification_data = classifications.get(enhanced_name, {})
+            
             cropped_objects.append({
                 'id': i,
                 'class_name': detection['class_name'],
@@ -352,6 +456,8 @@ def upload_image():
                 'image': cropped_b64,
                 'width': x2 - x1,
                 'height': y2 - y1,
+                'category': classification_data.get('category', 'Other'),
+                'classification': classification_data.get('classification', 'Personal'),
                 **enhanced_data  # Merge enhanced data if available
             })
         

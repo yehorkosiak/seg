@@ -1,0 +1,168 @@
+{
+  "version": "1.0",
+  "categories": {
+    "Electronics": {
+      "patterns": [
+        "\\b(tv|television|display|monitor|screen)\\b",
+        "\\b(computer|laptop|tablet|pc|desktop)\\b",
+        "\\b(phone|smartphone|mobile|cellphone)\\b",
+        "\\b(speaker|stereo|audio|sound|music)\\b",
+        "\\b(camera|video|recording|webcam)\\b",
+        "\\b(router|modem|wifi|network)\\b",
+        "\\b(gaming|console|playstation|xbox|nintendo)\\b",
+        "\\b(smartwatch|watch|wearable)\\b",
+        "\\b(headphones|earbuds|earphones)\\b",
+        "\\b(smart\\s*home|alexa|google\\s*home|echo)\\b"
+      ],
+      "default_classification": "Personal",
+      "description": "Electronic devices and gadgets",
+      "examples": ["TV", "laptop", "smartphone", "gaming console", "smart speaker"]
+    },
+    "Appliances": {
+      "patterns": [
+        "\\b(refrigerator|fridge|freezer|icebox)\\b",
+        "\\b(dishwasher|dish\\s*washer)\\b",
+        "\\b(oven|stove|range|cooktop|burner)\\b",
+        "\\b(microwave|micro\\s*wave)\\b",
+        "\\b(washer|dryer|laundry)\\b",
+        "\\b(water\\s*heater|furnace|hvac|ac|air\\s*conditioning)\\b",
+        "\\b(garbage\\s*disposal|trash\\s*compactor)\\b",
+        "\\b(toaster|blender|mixer|food\\s*processor)\\b",
+        "\\b(coffee\\s*maker|espresso|brewing)\\b",
+        "\\b(vacuum|cleaner|roomba)\\b"
+      ],
+      "default_classification": "Structural",
+      "description": "Large household appliances and cleaning equipment",
+      "examples": ["refrigerator", "dishwasher", "oven", "washing machine", "vacuum cleaner"]
+    },
+    "Furniture": {
+      "patterns": [
+        "\\b(sofa|couch|loveseat|sectional|settee)\\b",
+        "\\b(chair|armchair|recliner|stool|bench)\\b",
+        "\\b(table|desk|nightstand|end\\s*table|coffee\\s*table)\\b",
+        "\\b(bed|mattress|headboard|footboard|bedframe)\\b",
+        "\\b(dresser|wardrobe|closet|armoire|chest)\\b",
+        "\\b(bookshelf|shelf|shelving|cabinet|cupboard)\\b",
+        "\\b(ottoman|footrest|bean\\s*bag)\\b",
+        "\\b(entertainment\\s*center|tv\\s*stand|media\\s*console)\\b",
+        "\\b(dining\\s*room|kitchen\\s*island|breakfast\\s*bar)\\b",
+        "\\b(office\\s*chair|desk\\s*chair|ergonomic)\\b"
+      ],
+      "default_classification": "Structural",
+      "context_rules": {
+        "size_large": "Structural",
+        "built_in": "Structural",
+        "portable_small": "Personal"
+      },
+      "description": "Furniture and seating for homes and offices",
+      "examples": ["sofa", "dining table", "office chair", "bookshelf", "kitchen island"]
+    },
+    "Fixtures": {
+      "patterns": [
+        "\\b(toilet|sink|faucet|tap)\\b",
+        "\\b(bathtub|shower|tub|bath)\\b",
+        "\\b(light|lighting|lamp|fixture|chandelier)\\b",
+        "\\b(ceiling\\s*fan|ventilation|vent)\\b",
+        "\\b(mirror|vanity)\\b",
+        "\\b(door|window|blinds|curtains|drapes)\\b",
+        "\\b(outlet|switch|electrical)\\b",
+        "\\b(thermostat|smoke\\s*detector|security\\s*system)\\b",
+        "\\b(built\\s*in|mounted|installed)\\b"
+      ],
+      "default_classification": "Structural",
+      "description": "Built-in fixtures and fittings that are part of the building",
+      "examples": ["bathroom sink", "ceiling light", "shower", "window", "thermostat"]
+    },
+    "Decor": {
+      "patterns": [
+        "\\b(artwork|painting|picture|photo|frame)\\b",
+        "\\b(plant|flower|vase|pot|planter)\\b",
+        "\\b(sculpture|statue|figurine|ornament)\\b",
+        "\\b(candle|candlestick|holder)\\b",
+        "\\b(rug|carpet|mat|runner)\\b",
+        "\\b(pillow|cushion|throw|blanket)\\b",
+        "\\b(clock|wall\\s*clock|timepiece)\\b",
+        "\\b(decorative|ornamental|accent)\\b",
+        "\\b(wall\\s*art|poster|print)\\b",
+        "\\b(holiday|seasonal|festive)\\b"
+      ],
+      "default_classification": "Personal",
+      "description": "Decorative items and accessories for home styling",
+      "examples": ["artwork", "houseplant", "decorative vase", "throw pillow", "wall clock"]
+    },
+    "Tools": {
+      "patterns": [
+        "\\b(tool|hammer|screwdriver|wrench|pliers)\\b",
+        "\\b(drill|saw|sanders?|grinder)\\b",
+        "\\b(ladder|step\\s*ladder|extension\\s*ladder)\\b",
+        "\\b(garden|lawn|mower|trimmer|hose)\\b",
+        "\\b(toolbox|workshop|garage)\\b",
+        "\\b(measuring|level|tape\\s*measure)\\b",
+        "\\b(power\\s*tool|cordless|battery)\\b",
+        "\\b(cleaning|maintenance|repair)\\b"
+      ],
+      "default_classification": "Personal",
+      "description": "Tools and equipment for maintenance, repair, and projects",
+      "examples": ["power drill", "garden hose", "step ladder", "toolbox", "lawn mower"]
+    },
+    "Textiles": {
+      "patterns": [
+        "\\b(bedding|sheets|pillowcase|blanket)\\b",
+        "\\b(towel|washcloth|bath\\s*mat)\\b",
+        "\\b(clothing|shirt|pants|dress|jacket)\\b",
+        "\\b(fabric|textile|material|cloth)\\b",
+        "\\b(curtain|drape|shade|blind)\\b",
+        "\\b(upholstery|cushion|padding)\\b",
+        "\\b(linen|cotton|wool|silk)\\b"
+      ],
+      "default_classification": "Personal",
+      "description": "Fabric items, clothing, and soft furnishings",
+      "examples": ["bedsheets", "bath towel", "clothing", "curtains", "throw blanket"]
+    },
+    "Kitchenware": {
+      "patterns": [
+        "\\b(pot|pan|skillet|cookware)\\b",
+        "\\b(plate|bowl|cup|mug|glass)\\b",
+        "\\b(utensil|fork|knife|spoon|spatula)\\b",
+        "\\b(cutting\\s*board|kitchen\\s*knife)\\b",
+        "\\b(storage|container|jar|bottle)\\b",
+        "\\b(baking|cookie\\s*sheet|mixing\\s*bowl)\\b",
+        "\\b(dish|dinnerware|tableware|serving)\\b"
+      ],
+      "default_classification": "Personal",
+      "description": "Kitchen tools, cookware, and dining items",
+      "examples": ["cooking pot", "dinner plate", "kitchen knife", "coffee mug", "mixing bowl"]
+    },
+    "Other": {
+      "patterns": [
+        "\\b(object|item|thing)\\b",
+        "\\b(unknown|unidentified|misc|miscellaneous)\\b",
+        "\\b(stuff|belongings|personal\\s*items)\\b"
+      ],
+      "default_classification": "Personal",
+      "description": "Items that don't fit into specific categories",
+      "examples": ["miscellaneous object", "unidentified item", "personal belongings"]
+    }
+  },
+  "llm_config": {
+    "model": "gpt-3.5-turbo",
+    "max_tokens": 500,
+    "temperature": 0.1,
+    "batch_size": 10,
+    "confidence_threshold": 0.7,
+    "timeout_seconds": 30,
+    "max_retries": 3
+  },
+  "cache_config": {
+    "max_size": 1000,
+    "ttl_hours": 24,
+    "enabled": true
+  },
+  "performance_config": {
+    "pattern_match_timeout_ms": 100,
+    "llm_fallback_enabled": true,
+    "batch_processing_enabled": true,
+    "pattern_confidence_threshold": 0.7,
+    "llm_confidence_threshold": 0.8
+  }
+}

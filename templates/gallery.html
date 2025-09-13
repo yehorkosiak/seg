@@ -197,7 +197,7 @@
             color: white;
             padding: 1rem;
             display: grid;
-            grid-template-columns: 100px 2fr 1.5fr 120px;
+            grid-template-columns: 100px 2fr 1fr 1fr 120px;
             gap: 1rem;
             align-items: center;
             font-weight: 600;
@@ -205,7 +205,7 @@
         
         .object-row {
             display: grid;
-            grid-template-columns: 100px 2fr 1.5fr 120px;
+            grid-template-columns: 100px 2fr 1fr 1fr 120px;
             gap: 1rem;
             align-items: center;
             padding: 1rem;
@@ -264,6 +264,11 @@
         
         
         .object-category {
+            font-size: 0.9rem;
+            color: #6c757d;
+        }
+        
+        .object-classification {
             font-size: 0.9rem;
             color: #6c757d;
         }
@@ -426,12 +431,13 @@
         @media (max-width: 768px) {
             .table-header,
             .object-row {
-                grid-template-columns: 60px 1fr 1fr 80px;
+                grid-template-columns: 60px 1fr 80px;
                 gap: 0.5rem;
             }
             
             .table-header .header-category,
-            .object-row .object-category {
+            .object-row .object-category,
+            .object-row .object-classification {
                 display: none;
             }
             
@@ -492,10 +498,17 @@
             <button class="filter-btn" data-filter="vision">GPT Enhanced</button>
             <button class="filter-btn" data-filter="yoloe">YOLOE Only</button>
         </div>
+        <div class="filter-group">
+            <label>Classification:</label>
+            <button class="filter-btn" data-filter="personal">👤 Personal</button>
+            <button class="filter-btn" data-filter="structural">🏠 Structural</button>
+        </div>
         <div class="sort-group">
             <label>Sort by:</label>
             <select id="sortSelect">
                 <option value="name">Name</option>
+                <option value="category">Category</option>
+                <option value="classification">Classification</option>
                 <option value="size">Size</option>
                 <option value="processing_order">Processing Order</option>
             </select>
@@ -510,6 +523,7 @@
                 <div>Image</div>
                 <div>Name</div>
                 <div class="header-category">Category</div>
+                <div>Classification</div>
                 <div>Action</div>
             </div>
             <div id="objectsTableBody">
@@ -684,8 +698,9 @@
                 const enhancedName = obj.enhanced_name || obj.class_name;
                 const sourceClass = obj.name_source || 'yoloe';
                 
-                // Use category from vision processing or fall back to inferring from class name
-                const category = obj.category || this.getCategoryFromClass(obj.class_name);
+                // Use category and classification from backend
+                const category = obj.category || 'Other';
+                const classification = obj.classification || 'Personal';
                 
                 row.innerHTML = `
                     <div class="thumbnail-cell">
@@ -710,6 +725,10 @@
                     
                     <div class="object-category">
                         ${category}
+                    </div>
+                    
+                    <div class="object-classification">
+                        ${classification}
                     </div>
                     
                     <div class="action-cell">
@@ -767,6 +786,10 @@
                     objects = objects.filter(obj => obj.name_source === 'vision' || obj.vision_description);
                 } else if (this.currentFilter === 'yoloe') {
                     objects = objects.filter(obj => !obj.vision_description);
+                } else if (this.currentFilter === 'personal') {
+                    objects = objects.filter(obj => (obj.classification || '').toLowerCase() === 'personal');
+                } else if (this.currentFilter === 'structural') {
+                    objects = objects.filter(obj => (obj.classification || '').toLowerCase() === 'structural');
                 }
                 
                 // Apply sort
@@ -774,6 +797,14 @@
                     switch (this.currentSort) {
                         case 'name':
                             return (a.enhanced_name || a.class_name).localeCompare(b.enhanced_name || b.class_name);
+                        case 'category':
+                            const catA = a.category || 'Other';
+                            const catB = b.category || 'Other';
+                            return catA.localeCompare(catB);
+                        case 'classification':
+                            const classA = a.classification || 'Personal';
+                            const classB = b.classification || 'Personal';
+                            return classA.localeCompare(classB);
                         case 'size':
                             return (b.width * b.height) - (a.width * a.height);
                         case 'processing_order':
@@ -810,6 +841,8 @@
                 
                 const data = this.detectionData;
                 const visionCount = data.objects?.filter(obj => obj.vision_description).length || 0;
+                const personalCount = data.objects?.filter(obj => (obj.classification || '').toLowerCase() === 'personal').length || 0;
+                const structuralCount = data.objects?.filter(obj => (obj.classification || '').toLowerCase() === 'structural').length || 0;
                 const totalCost = data.total_cost || 0;
                 const apiCalls = data.processing_stats?.api_calls || 0;
                 
@@ -819,12 +852,16 @@
                         <span class="stat-label">Objects Detected</span>
                     </div>
                     <div class="stat-item">
-                        <span class="stat-number">${visionCount}</span>
-                        <span class="stat-label">GPT Enhanced</span>
+                        <span class="stat-number">${personalCount}</span>
+                        <span class="stat-label">👤 Personal Items</span>
                     </div>
                     <div class="stat-item">
-                        <span class="stat-number">${apiCalls}</span>
-                        <span class="stat-label">API Calls</span>
+                        <span class="stat-number">${structuralCount}</span>
+                        <span class="stat-label">🏠 Structural Items</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-number">${visionCount}</span>
+                        <span class="stat-label">GPT Enhanced</span>
                     </div>
                     <div class="stat-item">
                         <span class="stat-number">$${totalCost.toFixed(3)}</span>
