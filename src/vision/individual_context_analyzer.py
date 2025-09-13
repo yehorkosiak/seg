@@ -380,10 +380,6 @@ Guidelines:
                         "image_url": {"url": f"data:image/jpeg;base64,{obj_b64}"}
                     })
                 
-                # INTERCEPT: Save actual GPT inputs for debugging (only on first attempt)
-                if attempt == 0:
-                    self._save_gpt_inputs_individual(prompt, scene_b64, object_b64_list)
-                
                 # Call Vision API with retry configuration
                 response = vision_client.with_options(
                     max_retries=1  # OpenAI client internal retries (reduced for custom handling)
@@ -464,57 +460,6 @@ Guidelines:
             delay += random.uniform(-jitter_range, jitter_range)
         
         return max(delay, 0.1)  # Minimum 100ms delay
-    
-    def _save_gpt_inputs_individual(self, prompt: str, scene_b64: str, object_b64_list: List[str]):
-        """Save the actual GPT inputs for debugging/inspection"""
-        
-        try:
-            # Create debug directory if it doesn't exist
-            debug_dir = "/Users/treytrusko/Playing/SegmentationPH"
-            os.makedirs(debug_dir, exist_ok=True)
-            
-            # Save the prompt
-            prompt_file = os.path.join(debug_dir, "gpt_individual_prompt.txt")
-            with open(prompt_file, 'w') as f:
-                f.write(prompt)
-            
-            # Save scene image
-            scene_image_data = base64.b64decode(scene_b64)
-            scene_file = os.path.join(debug_dir, "gpt_individual_scene.jpg")
-            with open(scene_file, 'wb') as f:
-                f.write(scene_image_data)
-            
-            # Save individual object images
-            for i, obj_b64 in enumerate(object_b64_list):
-                obj_image_data = base64.b64decode(obj_b64)
-                obj_file = os.path.join(debug_dir, f"gpt_individual_object_{i+1}.jpg")
-                with open(obj_file, 'wb') as f:
-                    f.write(obj_image_data)
-            
-            # Save the complete API call structure as JSON for reference
-            api_call = {
-                "model": "gpt-4o-mini",
-                "approach": "individual_image_analysis",
-                "total_images": len(object_b64_list) + 1,
-                "scene_image": "gpt_individual_scene.jpg",
-                "object_images": [f"gpt_individual_object_{i+1}.jpg" for i in range(len(object_b64_list))],
-                "max_tokens": 2000,
-                "timeout": 30
-            }
-            
-            api_file = os.path.join(debug_dir, "gpt_individual_api_call.json")
-            with open(api_file, 'w') as f:
-                json.dump(api_call, f, indent=2)
-            
-            logger.info(f"✅ GPT individual analysis inputs saved to: {debug_dir}/gpt_individual_*")
-            print(f"\n🎯 INDIVIDUAL IMAGE ANALYSIS - GPT INPUTS SAVED:")
-            print(f"   📝 Prompt: {prompt_file}")
-            print(f"   🖼️  Scene: {scene_file}")
-            print(f"   🎯 Objects: {len(object_b64_list)} individual images")
-            print(f"   📋 API Call: {api_file}")
-            
-        except Exception as e:
-            logger.error(f"Failed to save GPT individual inputs: {e}")
     
     def _parse_individual_analysis_response(self, response: str, num_objects: int, start_index: int = 1) -> Dict[str, Any]:
         """Parse individual analysis response into structured format"""
