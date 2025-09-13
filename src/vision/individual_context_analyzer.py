@@ -163,20 +163,23 @@ class IndividualContextAnalyzer:
         # Step 4: Process results into enhanced format  
         enhanced_results = []
         for i, obj in enumerate(objects):
-            # Use global index for both result tracking and analysis lookup
-            original_index = getattr(obj, 'original_yoloe_index', start_index + i)
+            # Use expected batch index for GPT result lookup (matches prompt/response)
+            expected_batch_index = start_index + i
             
-            # NEW: Use global object ID for analysis lookup (matches what GPT returns)
-            analysis_key = f"object_{original_index}"
+            # Use expected index for analysis lookup (matches what GPT returns)
+            analysis_key = f"object_{expected_batch_index}"
             object_analysis = analysis_results.get(analysis_key, {})
             
-            logger.info(f"✅ Object {original_index} -> {object_analysis.get('identification', 'NO ANALYSIS FOUND')}")
+            # Preserve original YOLOE index for final mapping
+            original_index = getattr(obj, 'original_yoloe_index', expected_batch_index)
+            
+            logger.info(f"✅ Object {expected_batch_index} (orig:{original_index}) -> {object_analysis.get('identification', 'NO ANALYSIS FOUND')}")
             
             # Log if analysis is missing for debugging
             if not object_analysis:
-                logger.warning(f"🔍 No analysis found for object_{original_index}")
+                logger.warning(f"🔍 No analysis found for object_{expected_batch_index} (looking for analysis key: {analysis_key})")
             
-            enhanced_result = self._create_enhanced_result(obj, object_analysis, original_index)
+            enhanced_result = self._create_enhanced_result(obj, object_analysis, expected_batch_index)
             enhanced_result['original_yoloe_index'] = original_index
             enhanced_results.append(enhanced_result)
         
