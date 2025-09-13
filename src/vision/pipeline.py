@@ -1,6 +1,19 @@
 """
-Main Vision Pipeline - Orchestrates the hybrid YOLOE + GPT Vision workflow
-Enhanced with timeout handling, retry logic, and graceful degradation
+Base Vision Pipeline - Orchestrates the hybrid YOLOE + GPT Vision workflow
+
+This is the original pipeline that uses batch processing for GPT Vision analysis.
+For individual object analysis with better accuracy, use enhanced_pipeline.py instead.
+
+Features:
+- Batch processing of multiple objects in a single GPT call
+- Timeout handling and retry logic
+- Scene context analysis
+- Lower cost but potentially less accurate than enhanced_pipeline
+
+Use this when:
+- Processing large numbers of objects efficiently
+- Cost is a primary concern
+- General scene understanding is sufficient
 """
 
 import os

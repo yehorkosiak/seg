@@ -121,37 +121,39 @@ SegmentationPH/
 │   │   └── image_optimizer.py   # Image optimization
 │   └── 📂 vision/               # Advanced vision modules
 │       ├── context_analyzer.py  # Context analysis
+│       ├── detection_adapter.py # Detection format adapter
+│       ├── enhanced_pipeline.py # Enhanced vision pipeline
+│       ├── individual_context_analyzer.py # Individual object analysis
 │       ├── knowledge_synthesizer.py # Knowledge synthesis
 │       ├── object_batcher.py    # Object batching
-│       └── pipeline.py          # Vision pipeline
+│       ├── pipeline.py          # Base vision pipeline
+│       └── prompt_templates.py  # GPT prompt templates
 │
 ├── 📂 examples/                 # Example scripts
 │   ├── detect_and_visualize.py # Single image demo (175 lines)
-│   └── batch_processing.py     # Batch processing demo (230 lines)
+│   ├── batch_processing.py     # Batch processing demo (230 lines)
+│   └── enhanced_contextual_detection.py # Enhanced detection demo
 │
 ├── 📂 tests/                    # Test suite
 │   ├── test_detector.py        # Detector tests
-│   └── test_visualizer.py      # Visualizer tests
+│   ├── test_visualizer.py      # Visualizer tests
+│   └── test_enhanced_contextual_analysis.py # Enhanced analysis tests
 │
-├── 📂 web/                      # Web interface
-│   ├── web_app_cropped.py      # Flask application
-│   ├── 📂 templates/            # HTML templates
-│   │   ├── upload_cropped.html
-│   │   └── gallery.html
-│   └── 📂 static/               # Static assets
+├── 📂 templates/                # HTML templates
+│   ├── upload_cropped.html
+│   └── gallery.html
+├── 📄 web_app_cropped.py        # Flask web application
 │
 ├── 📂 models/                   # Model weights (downloaded)
 │   ├── yoloe-v8s-seg-pf.pt     # Prompt-free model
 │   └── yoloe-v8s-seg.pt        # Text prompt model
 │
-├── 📂 data/                     # Data directories
-│   ├── 📂 sample_images/        # Test images
-│   ├── 📂 uploads/              # User uploads
-│   └── 📂 output/               # Processing results
+├── 📂 sample_images/            # Test images
+├── 📂 uploads/                  # User uploads (temporary)
+├── 📂 output/                   # Processing results
 │
 ├── 📄 requirements.txt          # Project dependencies
-├── 📄 README.md                 # Main documentation
-└── 📄 run_cropped.py           # Quick run script
+└── 📄 README.md                 # Main documentation
 ```
 
 ---

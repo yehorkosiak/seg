@@ -1,15 +1,27 @@
 """
-Enhanced Vision Pipeline - Orchestrates contextual object analysis workflow
+Enhanced Vision Pipeline - Individual object analysis with spatial context
 
-This pipeline integrates YOLOE detection with individual object spatial context analysis
-to provide significantly improved object identification accuracy through environmental understanding.
+This is the improved pipeline that analyzes each object individually with its spatial context
+for significantly better accuracy than the base pipeline.py.
 
 Architecture Flow:
 1. YOLOE Detection → Initial object detection with bounding boxes
 2. Scene Context Analysis → Overall scene understanding and spatial regions  
-3. Individual Object Analysis → Each object analyzed with spatial context
+3. Individual Object Analysis → Each object analyzed separately with spatial context
 4. Knowledge Synthesis → Merge all analysis sources intelligently
 5. Enhanced Results → Refined labels with confidence metrics and reasoning
+
+Features:
+- Individual object analysis for higher accuracy
+- Spatial context awareness for better identification
+- Eliminates batch processing confusion
+- Higher API costs but much better results
+
+Use this when:
+- Accuracy is the primary concern
+- Processing complex scenes with many similar objects
+- Need detailed spatial reasoning for each object
+- Building production applications requiring reliable results
 """
 
 import logging
