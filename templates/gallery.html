@@ -503,6 +503,14 @@
             <button class="filter-btn" data-filter="personal">👤 Personal</button>
             <button class="filter-btn" data-filter="structural">🏠 Structural</button>
         </div>
+        <div class="filter-group">
+            <label>Category:</label>
+            <button class="filter-btn" data-filter="appliances">🏠 Appliances</button>
+            <button class="filter-btn" data-filter="electronics">📱 Electronics</button>
+            <button class="filter-btn" data-filter="furniture">🪑 Furniture</button>
+            <button class="filter-btn" data-filter="tools">🔧 Tools</button>
+            <button class="filter-btn" data-filter="vehicles">🚗 Vehicles</button>
+        </div>
         <div class="sort-group">
             <label>Sort by:</label>
             <select id="sortSelect">
@@ -790,6 +798,8 @@
                     objects = objects.filter(obj => (obj.classification || '').toLowerCase() === 'personal');
                 } else if (this.currentFilter === 'structural') {
                     objects = objects.filter(obj => (obj.classification || '').toLowerCase() === 'structural');
+                } else if (['appliances', 'electronics', 'furniture', 'tools', 'vehicles'].includes(this.currentFilter)) {
+                    objects = objects.filter(obj => (obj.parent_category || '').toLowerCase() === this.currentFilter);
                 }
                 
                 // Apply sort

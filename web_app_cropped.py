@@ -135,8 +135,8 @@ def classify_objects(object_names):
         return {}
     
     try:
-        # Create the classification prompt
-        prompt = f"""Classify these household objects into categories and determine if they are Personal or Structural items.
+        # Create the hierarchical classification prompt
+        prompt = f"""Classify these household objects into hierarchical categories and determine if they are Personal or Structural items.
 
 Objects to classify: {', '.join(object_names)}
 
@@ -144,30 +144,37 @@ For each object, respond with JSON in this exact format:
 [
   {{
     "object_name": "exact_object_name_from_list",
-    "category": "Electronics|Furniture|Appliances|Kitchenware|Decor|Tools|Other",
+    "parent_category": "appliances|electronics|equipment|furniture|safety|structure|tools|valuables|vehicles|other",
+    "subcategory": "specific subcategory from the list below",
     "classification": "Personal|Structural"
   }}
 ]
 
-Categories:
-- Electronics: TV, laptop, phone, gaming devices
-- Furniture: sofa, chair, table, bed
-- Appliances: refrigerator, microwave, oven, washing machine
-- Kitchenware: plates, cups, utensils, cookware
-- Decor: paintings, vases, plants, decorative items
-- Tools: drill, hammer, repair equipment
-- Other: items that don't fit above categories
+HIERARCHICAL CATEGORIES:
+
+appliances → Dishwasher, Dryer, Microwave, Refrigerator, Stovetop / Oven, Washing Machine, Wine Cabinet, Other
+electronics → Audio, Computer, Gaming Console, Smart Device, TV, Other
+equipment → Energy, HVAC, Pool / Spa, Workout, Other
+furniture → Decor, Indoor, Outdoor, Other
+safety → Home Security, Leak Detector, Smoke Detector, Other
+structure → Cabinetry, Countertop, Door, Flooring, Lighting, Paint, Plumbing, Roofing, Window, Other
+tools → Cleaning, Lawn & Garden, Power Tool, Other
+valuables → Antique, Artwork, China, Collectable, Firearm, Jewelry, Musical Instrument, Sports Gear, Other
+vehicles → Camper, Car, Motorcycle, Truck, Van, Other
+other → Miscellaneous
 
 Classification rules:
-- Personal: Items typically owned/used by individuals (phone, clothes, personal electronics, books)
-- Structural: Items that belong to/are part of the house (built-in appliances, fixtures, large furniture)
+- Personal: Items typically owned/used by individuals (phones, computers, artwork, jewelry, sports gear)
+- Structural: Items that belong to/are part of the house (built-in appliances, HVAC, plumbing, lighting, flooring)
+
+Choose the most specific subcategory that matches each object. If unsure, use "Other" within the appropriate parent category.
 
 Respond only with the JSON array, no other text."""
 
         logger.info(f"🏷️ Classifying {len(object_names)} objects: {object_names}")
         
         response = vision_client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-4o",
             messages=[
                 {"role": "user", "content": prompt}
             ],
@@ -188,12 +195,17 @@ Respond only with the JSON array, no other text."""
         
         classifications = json.loads(content)
         
-        # Convert to lookup dict
+        # Convert to lookup dict with hierarchical structure
         result = {}
         for item in classifications:
             obj_name = item.get('object_name', '')
+            parent_category = item.get('parent_category', 'other')
+            subcategory = item.get('subcategory', 'Other')
+            
             result[obj_name] = {
-                'category': item.get('category', 'Other'),
+                'parent_category': parent_category,
+                'subcategory': subcategory,
+                'category': f"{parent_category.title()} → {subcategory}",  # Display format with proper capitalization
                 'classification': item.get('classification', 'Personal')
             }
         
@@ -365,7 +377,10 @@ def upload_image():
             enhanced_names = [det['class_name'] for det in yoloe_results['detections']]
         
         # Run simple LLM classification using the enhanced names
+        logger.info(f"🔍 DEBUG: enhanced_names length={len(enhanced_names)}, detections length={len(yoloe_results['detections'])}")
+        logger.info(f"🔍 DEBUG: enhanced_names={enhanced_names}")
         classifications = classify_objects(enhanced_names)
+        logger.info(f"🔍 DEBUG: classifications keys={list(classifications.keys())}")
         
         # Extract cropped images for each detection
         cropped_objects = []
@@ -428,7 +443,6 @@ def upload_image():
                     enhanced_data = {
                         'vision_description': vision_obj.get('spatial_analysis', ''),
                         'enhanced_name': debug_name,  # Temporary debug format
-                        'category': 'Object',  # Can be enhanced based on refined label
                         'vision_confidence': vision_obj.get('combined_confidence', detection['confidence']),
                         'name_source': vision_obj.get('label_source', 'yoloe'),
                         'attributes': {
@@ -447,6 +461,8 @@ def upload_image():
             # Add classification data using enhanced name
             enhanced_name = enhanced_names[i] if i < len(enhanced_names) else detection['class_name']
             classification_data = classifications.get(enhanced_name, {})
+            if i == 0:  # Log only for first object to avoid spam
+                logger.info(f"🔍 DEBUG: Looking up enhanced_name='{enhanced_name}' -> found={bool(classification_data)}")
             
             cropped_objects.append({
                 'id': i,
@@ -456,7 +472,9 @@ def upload_image():
                 'image': cropped_b64,
                 'width': x2 - x1,
                 'height': y2 - y1,
-                'category': classification_data.get('category', 'Other'),
+                'parent_category': classification_data.get('parent_category', 'other'),
+                'subcategory': classification_data.get('subcategory', 'Other'),
+                'category': classification_data.get('category', 'Other → Other'),
                 'classification': classification_data.get('classification', 'Personal'),
                 **enhanced_data  # Merge enhanced data if available
             })
