@@ -157,15 +157,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 1rem;
-            padding-bottom: 1rem;
-            border-bottom: 1px solid #e1e4e8;
-        }
-        
-        .filter-row-secondary {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+            gap: 2rem;
+            flex-wrap: wrap;
         }
         
         .filter-group, .sort-group {
@@ -762,23 +755,15 @@
     <div class="filter-controls">
         <div class="filter-row-primary">
             <div class="filter-group">
-                <label>Show:</label>
-                <button class="filter-btn active" data-filter="all">All Objects</button>
-                <button class="filter-btn" data-filter="vision">GPT Enhanced</button>
-                <button class="filter-btn" data-filter="yoloe">YOLOE Only</button>
+                <label>Category:</label>
+                <button class="filter-btn" data-filter="appliances">🏠 Appliances</button>
+                <button class="filter-btn" data-filter="tools">🔧 Tools</button>
+                <button class="filter-btn" data-filter="furniture">🪑 Furniture</button>
             </div>
             <div class="filter-group">
                 <label>Classification:</label>
                 <button class="filter-btn" data-filter="personal">👤 Personal</button>
                 <button class="filter-btn" data-filter="structural">🏠 Structural</button>
-            </div>
-        </div>
-        <div class="filter-row-secondary">
-            <div class="filter-group">
-                <label>Category:</label>
-                <button class="filter-btn" data-filter="appliances">🏠 Appliances</button>
-                <button class="filter-btn" data-filter="tools">🔧 Tools</button>
-                <button class="filter-btn" data-filter="furniture">🪑 Furniture</button>
             </div>
             <div class="sort-group">
                 <label>Sort by:</label>
