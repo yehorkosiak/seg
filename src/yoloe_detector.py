@@ -59,7 +59,9 @@ class YOLOEDetector:
         model_version: str = 'v8',
         device: Optional[str] = None,
         confidence_threshold: float = 0.3,
-        iou_threshold: float = 0.5
+        iou_threshold: float = 0.5,
+        enable_relationships: bool = False,
+        relationship_config: Optional[Union[str, Dict]] = None
     ):
         """
         Initialize YOLOE detector.
@@ -70,11 +72,14 @@ class YOLOEDetector:
             device: Device to run inference on ('cpu', 'cuda', 'mps')
             confidence_threshold: Confidence threshold for detections
             iou_threshold: IoU threshold for NMS
+            enable_relationships: Enable parent-child relationship detection
+            relationship_config: Path to config file or config dictionary
         """
         self.model_size = model_size.lower()
         self.model_version = model_version
         self.confidence_threshold = confidence_threshold
         self.iou_threshold = iou_threshold
+        self.enable_relationships = enable_relationships
         
         # Auto-detect device if not specified
         if device is None:
@@ -87,6 +92,11 @@ class YOLOEDetector:
         
         self.device = torch.device(device)
         logger.info(f"Using device: {self.device}")
+        
+        # Relationship analysis setup
+        self.relationship_analyzer = None
+        if self.enable_relationships:
+            self._init_relationship_analyzer(relationship_config)
         
         # Model setup
         self.model = None
@@ -150,12 +160,29 @@ class YOLOEDetector:
             logger.error(f"Failed to load model: {e}")
             raise
     
+    def _init_relationship_analyzer(self, config: Optional[Union[str, Dict]]):
+        """Initialize relationship analyzer for parent-child detection."""
+        try:
+            from .relationships import RelationshipAnalyzer
+            self.relationship_analyzer = RelationshipAnalyzer(
+                config=config if isinstance(config, dict) else None,
+                config_path=config if isinstance(config, str) else None
+            )
+            logger.info("Relationship analyzer initialized successfully")
+        except ImportError as e:
+            logger.warning(f"Relationship analysis not available: {e}")
+            self.enable_relationships = False
+        except Exception as e:
+            logger.error(f"Failed to initialize relationship analyzer: {e}")
+            self.enable_relationships = False
+    
     def detect_image(
         self,
         image: Union[str, Path, Image.Image, np.ndarray],
         prompt: Optional[str] = None,
         prompt_type: str = 'text',
-        return_masks: bool = True
+        return_masks: bool = True,
+        enable_relationships: Optional[bool] = None
     ) -> Dict:
         """
         Detect objects in an image.
@@ -165,9 +192,10 @@ class YOLOEDetector:
             prompt: Text prompt for detection (e.g., "person, car, dog")
             prompt_type: Type of prompt ('text', 'visual', 'free')
             return_masks: Whether to return segmentation masks
+            enable_relationships: Override instance setting for relationship detection
             
         Returns:
-            Dictionary containing detection results
+            Dictionary containing detection results with optional relationships
         """
         # Load appropriate model based on prompt type
         current_model_key = self._get_model_key(prompt_type)
@@ -198,7 +226,8 @@ class YOLOEDetector:
             # Process results
             detections = self._process_results(results[0], return_masks)
             
-            return {
+            # Create basic results
+            detection_results = {
                 'detections': detections,
                 'image_size': image.size,
                 'model_info': {
@@ -207,6 +236,24 @@ class YOLOEDetector:
                     'iou_threshold': self.iou_threshold
                 }
             }
+            
+            # Apply relationship analysis if enabled
+            use_relationships = enable_relationships if enable_relationships is not None else self.enable_relationships
+            if use_relationships and self.relationship_analyzer is not None and len(detections) >= 2:
+                try:
+                    # Convert image to numpy array for relationship analysis
+                    if isinstance(image, Image.Image):
+                        image_array = np.array(image)
+                    else:
+                        image_array = image
+                    
+                    # Analyze relationships
+                    enhanced_results = self.relationship_analyzer.analyze(detection_results, image_array)
+                    return enhanced_results
+                except Exception as e:
+                    logger.warning(f"Relationship analysis failed: {e}, returning basic detections")
+            
+            return detection_results
             
         except Exception as e:
             logger.error(f"Detection failed: {e}")
@@ -341,10 +388,19 @@ class YOLOEDetector:
     
     def get_model_info(self) -> Dict:
         """Get information about the loaded model."""
-        return {
+        info = {
             'model_key': f"yoloe-{self.model_version}-{self.model_size}",
             'model_path': str(self.model_path) if self.model_path else None,
             'device': str(self.device),
             'confidence_threshold': self.confidence_threshold,
-            'iou_threshold': self.iou_threshold
+            'iou_threshold': self.iou_threshold,
+            'enable_relationships': self.enable_relationships
         }
+        
+        if self.relationship_analyzer:
+            info['relationship_analyzer'] = {
+                'initialized': True,
+                'statistics': self.relationship_analyzer.get_statistics()
+            }
+        
+        return info

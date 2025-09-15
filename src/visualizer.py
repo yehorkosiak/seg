@@ -36,7 +36,10 @@ class Visualizer:
         mask_alpha: float = 0.5,
         show_confidence: bool = True,
         show_masks: bool = True,
-        show_boxes: bool = True
+        show_boxes: bool = True,
+        show_relationships: bool = False,
+        relationship_line_thickness: int = 2,
+        relationship_confidence_labels: bool = True
     ):
         """
         Initialize visualizer.
@@ -48,6 +51,9 @@ class Visualizer:
             show_confidence: Whether to show confidence scores
             show_masks: Whether to show segmentation masks
             show_boxes: Whether to show bounding boxes
+            show_relationships: Whether to show parent-child relationship lines
+            relationship_line_thickness: Line thickness for relationship connections
+            relationship_confidence_labels: Whether to show confidence scores on relationship lines
         """
         self.font_scale = font_scale
         self.thickness = thickness
@@ -55,6 +61,9 @@ class Visualizer:
         self.show_confidence = show_confidence
         self.show_masks = show_masks
         self.show_boxes = show_boxes
+        self.show_relationships = show_relationships
+        self.relationship_line_thickness = relationship_line_thickness
+        self.relationship_confidence_labels = relationship_confidence_labels
         
         # Initialize utility classes
         self.image_processor = ImageProcessor()
@@ -67,7 +76,8 @@ class Visualizer:
         output_path: Optional[Union[str, Path]] = None,
         include_legend: bool = True,
         include_info_panel: bool = True,
-        include_histogram: bool = False
+        include_histogram: bool = False,
+        show_relationships: Optional[bool] = None
     ) -> np.ndarray:
         """
         Create comprehensive visualization of detection results.
@@ -79,6 +89,7 @@ class Visualizer:
             include_legend: Whether to include class legend
             include_info_panel: Whether to include information panel
             include_histogram: Whether to include confidence histogram
+            show_relationships: Override instance setting for relationship visualization
             
         Returns:
             Visualization image as numpy array
@@ -105,6 +116,11 @@ class Visualizer:
             show_boxes=self.show_boxes,
             mask_alpha=self.mask_alpha
         )
+        
+        # Draw relationships if enabled and available
+        use_relationships = show_relationships if show_relationships is not None else self.show_relationships
+        if use_relationships and detection_results.get('relationships'):
+            main_image = self._draw_relationships(main_image, detections, detection_results.get('relationships', {}))
         
         # Add information panel if requested
         if include_info_panel:
@@ -229,6 +245,44 @@ class Visualizer:
                 summary, f"Confidence - Avg: {avg_conf:.2f}, Max: {max_conf:.2f}, Min: {min_conf:.2f}",
                 (20, y_offset), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1
             )
+            
+            # Add relationship information if available
+            relationships_metadata = detection_results.get('relationships', {})
+            if relationships_metadata:
+                y_offset += 40
+                cv2.putText(
+                    summary, "Relationship Analysis:",
+                    (20, y_offset), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2
+                )
+                
+                total_relationships = relationships_metadata.get('total_relationships', 0)
+                objects_with_parents = relationships_metadata.get('objects_with_parents', 0)
+                objects_with_children = relationships_metadata.get('objects_with_children', 0)
+                hierarchy_levels = relationships_metadata.get('hierarchy_levels', 0)
+                
+                y_offset += 30
+                cv2.putText(
+                    summary, f"Relationships Found: {total_relationships}",
+                    (20, y_offset), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1
+                )
+                
+                y_offset += 25
+                cv2.putText(
+                    summary, f"Parent Objects: {objects_with_children}",
+                    (20, y_offset), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1
+                )
+                
+                y_offset += 25
+                cv2.putText(
+                    summary, f"Child Objects: {objects_with_parents}",
+                    (20, y_offset), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1
+                )
+                
+                y_offset += 25
+                cv2.putText(
+                    summary, f"Hierarchy Depth: {hierarchy_levels}",
+                    (20, y_offset), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1
+                )
             
             # Add class distribution
             y_offset += 50
@@ -422,3 +476,102 @@ class Visualizer:
             
         if mask_alpha is not None:
             self.mask_alpha = mask_alpha
+    
+    def _draw_relationships(self, image: np.ndarray, detections: List[Dict], relationships_metadata: Dict) -> np.ndarray:
+        """
+        Draw parent-child relationship lines on the image.
+        
+        Args:
+            image: Image to draw on
+            detections: List of detection objects with relationship information
+            relationships_metadata: Relationship metadata from analysis
+            
+        Returns:
+            Image with relationship lines drawn
+        """
+        if not detections:
+            return image
+        
+        # Create a mapping from object ID to detection for quick lookup
+        id_to_detection = {}
+        for detection in detections:
+            if 'id' in detection:
+                id_to_detection[detection['id']] = detection
+        
+        # Draw relationship lines
+        for detection in detections:
+            if 'parent_id' in detection and detection.get('parent_id'):
+                parent_id = detection['parent_id']
+                parent_detection = id_to_detection.get(parent_id)
+                
+                if parent_detection:
+                    # Calculate centers of bounding boxes
+                    child_center = self._get_bbox_center(detection['bbox'])
+                    parent_center = self._get_bbox_center(parent_detection['bbox'])
+                    
+                    # Get relationship confidence
+                    relationship_conf = detection.get('relationship_confidence', 0.0)
+                    
+                    # Choose line color based on confidence
+                    if relationship_conf >= 0.8:
+                        line_color = (0, 255, 0)  # Green for high confidence
+                    elif relationship_conf >= 0.6:
+                        line_color = (0, 255, 255)  # Yellow for medium confidence
+                    else:
+                        line_color = (0, 165, 255)  # Orange for low confidence
+                    
+                    # Draw relationship line
+                    cv2.line(
+                        image, 
+                        child_center, 
+                        parent_center, 
+                        line_color, 
+                        self.relationship_line_thickness
+                    )
+                    
+                    # Draw confidence label if enabled
+                    if self.relationship_confidence_labels and relationship_conf > 0:
+                        # Calculate midpoint for label placement
+                        mid_x = (child_center[0] + parent_center[0]) // 2
+                        mid_y = (child_center[1] + parent_center[1]) // 2
+                        
+                        # Draw confidence score
+                        conf_text = f"{relationship_conf:.2f}"
+                        text_size = cv2.getTextSize(conf_text, cv2.FONT_HERSHEY_SIMPLEX, 0.4, 1)[0]
+                        
+                        # Background rectangle for better readability
+                        cv2.rectangle(
+                            image,
+                            (mid_x - text_size[0]//2 - 2, mid_y - text_size[1] - 2),
+                            (mid_x + text_size[0]//2 + 2, mid_y + 2),
+                            (0, 0, 0),
+                            -1
+                        )
+                        
+                        # Text
+                        cv2.putText(
+                            image,
+                            conf_text,
+                            (mid_x - text_size[0]//2, mid_y),
+                            cv2.FONT_HERSHEY_SIMPLEX,
+                            0.4,
+                            (255, 255, 255),
+                            1
+                        )
+        
+        return image
+    
+    def _get_bbox_center(self, bbox: List[float]) -> Tuple[int, int]:
+        """
+        Get the center point of a bounding box.
+        
+        Args:
+            bbox: Bounding box [x1, y1, x2, y2]
+            
+        Returns:
+            Center point (x, y)
+        """
+        x1, y1, x2, y2 = bbox
+        center_x = int((x1 + x2) / 2)
+        center_y = int((y1 + y2) / 2)
+        return (center_x, center_y)

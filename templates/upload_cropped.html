@@ -129,6 +129,18 @@
             cursor: pointer;
         }
         
+        .control-group input[type="checkbox"] {
+            margin-right: 0.5rem;
+            transform: scale(1.2);
+        }
+        
+        .feature-description {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 0.25rem;
+            margin-left: 1.5rem;
+        }
+        
         .range-labels {
             display: flex;
             justify-content: space-between;
@@ -241,6 +253,16 @@
                 </div>
             </div>
             
+            <div class="control-group">
+                <label>
+                    <input type="checkbox" id="enableRelationships" checked>
+                    Enable Parent-Child Relationship Detection
+                </label>
+                <div class="feature-description">
+                    Analyze spatial relationships between objects (e.g., doors within cabinets, handles on doors)
+                </div>
+            </div>
+            
         </div>
         
         <button class="process-btn" id="processBtn" disabled>Extract Objects</button>
@@ -328,6 +350,7 @@
             const formData = new FormData();
             formData.append('image', selectedFile);
             formData.append('confidence', confidenceSlider.value);
+            formData.append('enable_relationships', document.getElementById('enableRelationships').checked);
             
             processBtn.disabled = true;
             loading.style.display = 'block';
@@ -346,20 +369,27 @@
                     sessionStorage.setItem('fileId', result.file_id);
                     sessionStorage.setItem('visionEnabled', result.vision_enabled.toString());
                     sessionStorage.setItem('visionComplete', result.vision_complete?.toString() || 'false');
+                    sessionStorage.setItem('relationshipsEnabled', result.relationships_enabled?.toString() || 'false');
                     
                     // Show completion status
                     if (result.immediate_results) {
                         if (result.vision_complete) {
+                            const relationshipInfo = result.relationships_enabled ? 
+                                `<br><small>Relationships: ${result.relationship_summary?.total_relationships || 0} detected</small>` : '';
                             loading.innerHTML = `
                                 <div class="success-icon">✅</div>
                                 Analysis Complete! Found ${result.total_objects} objects with GPT Vision enhancement.
                                 <br><small>Total cost: $${result.estimated_cost.toFixed(3)}</small>
+                                ${relationshipInfo}
                             `;
                         } else {
+                            const relationshipInfo = result.relationships_enabled ? 
+                                `<br><small>Relationships: ${result.relationship_summary?.total_relationships || 0} detected</small>` : '';
                             loading.innerHTML = `
                                 <div class="success-icon">✅</div>
                                 Analysis Complete! Found ${result.total_objects} objects.
                                 <br><small>GPT Vision not available</small>
+                                ${relationshipInfo}
                             `;
                         }
                         

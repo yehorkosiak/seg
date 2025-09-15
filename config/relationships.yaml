@@ -1,0 +1,169 @@
+# Spatial Relationship Analysis Configuration
+# Configuration file for SPATIAL CONTAINMENT relationship detection system
+#
+# *** IMPORTANT: This is NOT the UI grouping system ***
+# This configures spatial analysis (finding objects inside other objects).
+# The UI categorical grouping (e.g., "Cabinetry (7 items)") comes from 
+# LLM classification in web_app_cropped.py -> classify_objects() function.
+
+relationships:
+  # Global enable/disable flag
+  enabled_by_default: false           # Conservative default - can be overridden per application
+  
+  # Integration settings
+  integration:
+    detector_integration: true        # Enable detector integration
+    visualizer_integration: true     # Enable visualizer integration
+    web_app_integration: true        # Enable web app features
+    
+  # Spatial analysis configuration
+  spatial_analysis:
+    containment_threshold: 0.75      # How much child must be inside parent (0-1)
+    proximity_threshold: 50          # Max distance for proximity relationships (pixels)
+    size_ratio_min: 0.1             # Min child/parent size ratio
+    size_ratio_max: 0.8             # Max child/parent size ratio
+    alignment_threshold: 0.3         # Min overlap for alignment detection (0-1)
+    
+  # Visual analysis configuration (Phase 2)
+  visual_analysis:
+    enabled: false                   # Disabled in Phase 1
+    similarity_threshold: 0.6        # Min similarity for relationship
+    color_weight: 0.7               # Weight of color similarity
+    texture_weight: 0.3             # Weight of texture similarity
+    feature_extraction_method: "histogram"  # "histogram" or "deep_features"
+    
+  # Semantic analysis configuration (Phase 2) 
+  semantic_analysis:
+    enabled: false                   # Disabled in Phase 1
+    fuzzy_matching: true            # Enable fuzzy class name matching
+    confidence_boost: 0.2           # Boost for semantic matches
+    use_word_embeddings: false      # Use word embeddings for similarity
+    
+  # Hierarchy building configuration
+  hierarchy:
+    max_depth: 3                    # Maximum hierarchy levels
+    confidence_threshold: 0.5       # Min confidence to accept relationship
+    evidence_weights:
+      spatial: 1.0                 # Weight of spatial evidence (Phase 1 only)
+      visual: 0.0                  # Weight of visual evidence (Phase 2)
+      semantic: 0.0                # Weight of semantic evidence (Phase 2)
+    cycle_detection: true           # Enable cycle detection and resolution
+    conflict_resolution: "highest_confidence"  # How to resolve conflicts
+    
+  # Visualization configuration
+  visualization:
+    show_relationships: true        # Show relationship lines by default
+    line_thickness_base: 2          # Base thickness for relationship lines
+    confidence_color_coding: true   # Use colors to show confidence
+    relationship_labels: true       # Show confidence scores on lines
+    line_style: "straight"          # "straight", "curved", or "stepped"
+    colors:
+      high_confidence: [0, 255, 0]    # Green for high confidence (>0.8)
+      medium_confidence: [0, 255, 255] # Yellow for medium confidence (0.6-0.8)
+      low_confidence: [0, 165, 255]    # Orange for low confidence (<0.6)
+    
+  # Performance and safety configuration
+  performance:
+    max_objects: 50                 # Skip analysis if more objects detected
+    timeout_seconds: 5              # Max time for relationship analysis
+    memory_limit_mb: 500           # Skip if memory usage too high
+    enable_caching: true            # Cache relationship calculations
+    parallel_processing: false     # Enable parallel analysis (Phase 2)
+    
+  # Error handling configuration
+  fallback_behavior:
+    on_error: "continue"            # "continue", "skip", or "fail"
+    log_level: "WARNING"            # Log level for relationship failures
+    timeout_action: "skip"          # Action when timeout exceeded
+    memory_action: "skip"           # Action when memory limit exceeded
+    
+  # Debugging and development
+  debug:
+    enable_debug_logging: false     # Enable detailed debug logs
+    save_intermediate_results: false # Save analysis steps for debugging
+    generate_debug_visualizations: false # Create debug images
+    profile_performance: false      # Profile analysis performance
+
+# Phase-specific configurations
+phases:
+  phase1:
+    # Basic spatial relationships only
+    spatial_analysis:
+      enabled: true
+    visual_analysis:
+      enabled: false
+    semantic_analysis:
+      enabled: false
+    hierarchy:
+      evidence_weights:
+        spatial: 1.0
+        visual: 0.0
+        semantic: 0.0
+        
+  phase2:
+    # Enhanced features
+    spatial_analysis:
+      enabled: true
+    visual_analysis:
+      enabled: true
+      similarity_threshold: 0.6
+    semantic_analysis:
+      enabled: true
+      fuzzy_matching: true
+    hierarchy:
+      evidence_weights:
+        spatial: 0.5
+        visual: 0.2
+        semantic: 0.3
+
+# Use case specific presets
+presets:
+  kitchen_inventory:
+    spatial_analysis:
+      containment_threshold: 0.8   # Higher threshold for clear containment
+      size_ratio_min: 0.05        # Allow smaller hardware components
+      size_ratio_max: 0.9         # Allow larger components like drawers
+    semantic_analysis:
+      enabled: true
+      confidence_boost: 0.3       # Higher boost for known kitchen relationships
+      
+  office_furniture:
+    spatial_analysis:
+      containment_threshold: 0.7   # Slightly lower for varied furniture
+      proximity_threshold: 75      # Larger threshold for office layouts
+    hierarchy:
+      max_depth: 4                # Allow deeper hierarchies for complex furniture
+      
+  general_purpose:
+    # Use default settings
+    spatial_analysis:
+      containment_threshold: 0.75
+    hierarchy:
+      max_depth: 3
+
+# Model-specific configurations
+model_integration:
+  yoloe:
+    # YOLOE-specific settings
+    bbox_format: "xyxy"           # Expected bounding box format
+    confidence_adjustment: 0.0    # Adjustment to model confidence scores
+    class_name_mapping: {}        # Custom class name mappings
+    
+  ultralytics:
+    # Ultralytics YOLO integration
+    result_format: "ultralytics"  # Expected result format
+    mask_threshold: 0.5          # Threshold for mask processing
+
+# Advanced configurations
+advanced:
+  # Experimental features
+  experimental:
+    enable_ml_relationship_learning: false  # Learn from corrections
+    enable_scene_context_analysis: false    # Analyze entire scene context
+    enable_temporal_tracking: false         # Track relationships over time
+    
+  # Research and development
+  research:
+    enable_relationship_validation: false   # Validate against ground truth
+    export_relationship_graphs: false       # Export for analysis
+    collect_performance_metrics: false      # Collect detailed metrics

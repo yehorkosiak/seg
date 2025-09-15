@@ -190,27 +190,30 @@
             overflow: hidden;
             box-shadow: 0 2px 10px rgba(0,0,0,0.05);
             margin-top: 2rem;
+            max-width: 100%;
         }
         
         .table-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 1rem;
+            padding: 1.25rem 1.5rem;
             display: grid;
-            grid-template-columns: 100px 2fr 1fr 1fr 120px;
-            gap: 1rem;
+            grid-template-columns: 120px 3fr 1.8fr 1.2fr 140px;
+            gap: 2rem;
             align-items: center;
             font-weight: 600;
+            font-size: 1rem;
         }
         
         .object-row {
             display: grid;
-            grid-template-columns: 100px 2fr 1fr 1fr 120px;
-            gap: 1rem;
+            grid-template-columns: 120px 3fr 1.8fr 1.2fr 140px;
+            gap: 2rem;
             align-items: center;
-            padding: 1rem;
+            padding: 1.5rem;
             border-bottom: 1px solid #e9ecef;
             transition: background-color 0.2s ease;
+            min-height: 80px;
         }
         
         .object-row:hover {
@@ -243,13 +246,13 @@
         
         /* Thumbnail and content styling */
         .object-thumbnail {
-            width: 80px;
-            height: 80px;
-            border-radius: 8px;
+            width: 100px;
+            height: 100px;
+            border-radius: 10px;
             object-fit: cover;
             cursor: pointer;
             transition: transform 0.2s ease;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            box-shadow: 0 3px 12px rgba(0,0,0,0.15);
         }
         
         .object-thumbnail:hover {
@@ -258,21 +261,110 @@
         
         .object-name {
             font-weight: 600;
-            color: #333;
-            font-size: 1rem;
+            color: #2c3e50;
+            font-size: 1.1rem;
+            line-height: 1.4;
+            margin-bottom: 0.25rem;
         }
         
         
         .object-category {
-            font-size: 0.9rem;
-            color: #6c757d;
+            font-size: 1rem;
+            color: #495057;
+            line-height: 1.3;
         }
         
         .object-classification {
-            font-size: 0.9rem;
-            color: #6c757d;
+            font-size: 1rem;
+            color: #495057;
+            line-height: 1.3;
         }
         
+        
+        .category-member {
+            color: #6f42c1;
+            font-weight: 500;
+        }
+        
+        /* Relationship Groups Styling */
+        .relationship-groups {
+            margin-bottom: 2rem;
+        }
+        
+        .groups-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .group-section {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .group-header {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 1rem 1.5rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .group-header:hover {
+            background: linear-gradient(135deg, #218838 0%, #1e7e34 100%);
+        }
+        
+        .group-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.1rem;
+        }
+        
+        .group-count {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+        
+        .group-expand-icon {
+            font-size: 1.2rem;
+            transition: transform 0.3s ease;
+        }
+        
+        .group-section.expanded .group-expand-icon {
+            transform: rotate(180deg);
+        }
+        
+        .group-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        
+        .group-section.expanded .group-content {
+            max-height: 1000px;
+        }
+        
+        .group-objects {
+            padding: 0;
+        }
+        
+        .group-objects .object-row {
+            border-bottom: 1px solid #e9ecef;
+            margin: 0;
+        }
+        
+        .group-objects .object-row:last-child {
+            border-bottom: none;
+        }
         
         .edit-btn {
             background: #007bff;
@@ -428,11 +520,30 @@
             color: #dc3545;
         }
         
+        @media (max-width: 1024px) and (min-width: 769px) {
+            .table-header,
+            .object-row {
+                grid-template-columns: 100px 2.5fr 1.5fr 1fr 120px;
+                gap: 1.5rem;
+                padding: 1.25rem;
+            }
+            
+            .object-thumbnail {
+                width: 80px;
+                height: 80px;
+            }
+            
+            .container {
+                padding: 1.5rem;
+            }
+        }
+        
         @media (max-width: 768px) {
             .table-header,
             .object-row {
-                grid-template-columns: 60px 1fr 80px;
-                gap: 0.5rem;
+                grid-template-columns: 70px 1fr 90px;
+                gap: 0.75rem;
+                padding: 1rem 0.75rem;
             }
             
             .table-header .header-category,
@@ -442,17 +553,26 @@
             }
             
             .object-thumbnail {
-                width: 50px;
-                height: 50px;
+                width: 60px;
+                height: 60px;
+            }
+            
+            .object-name {
+                font-size: 1rem;
             }
             
             .filter-controls {
                 flex-direction: column;
                 align-items: flex-start;
+                padding: 1rem;
             }
             
             .controls {
                 flex-direction: column;
+            }
+            
+            .container {
+                padding: 1rem;
             }
         }
     </style>
@@ -524,6 +644,15 @@
     </div>
     
     <div class="container">
+        <!-- Relationship Groups Section -->
+        <div id="relationshipGroups" class="relationship-groups" style="display: none;">
+            <h2 style="color: #333; margin-bottom: 1rem;">🔗 Object Relationships</h2>
+            <div id="groupsContainer" class="groups-container">
+                <!-- Groups will be populated by JavaScript -->
+            </div>
+        </div>
+        
+        
         <h2 style="color: #333; margin-bottom: 1rem;">Detected Objects</h2>
         
         <div id="objectsTable" class="objects-table">
@@ -560,6 +689,34 @@
                 this.currentFilter = 'all';
                 this.currentSort = 'name';
                 this.progressMonitor = null;
+                
+                // Category grouping configuration
+                this.GROUPABLE_CATEGORIES = {
+                    'structure': {
+                        'Cabinetry': '🗄️',
+                        'Door': '🚪',
+                        'Lighting': '💡',
+                        'Plumbing': '🚰',
+                        'Window': '🪟',
+                        'Countertop': '🏺',
+                        'Flooring': '🟫'
+                    },
+                    'appliances': {
+                        'Dishwasher': '🍽️',
+                        'Refrigerator': '🧊',
+                        'Microwave': '📟',
+                        'Stovetop / Oven': '🔥',
+                        'Washing Machine': '🧺',
+                        'Dryer': '🌀'
+                    },
+                    'electronics': {
+                        'TV': '📺',
+                        'Computer': '💻',
+                        'Audio': '🔊',
+                        'Smart Device': '📱'
+                    }
+                };
+                this.MIN_OBJECTS_FOR_GROUP = 2;
                 
                 if (!this.fileId) {
                     window.location.href = '/';
@@ -680,9 +837,11 @@
                 
                 // Scene context display removed for simplified prompting approach
                 
-                // Display objects
+                // Display relationship groups and objects
+                this.displayRelationshipGroups();
                 this.displayObjects();
             }
+            
             
             // displaySceneContext() method removed for simplified prompting approach
             
@@ -749,6 +908,154 @@
                 return row;
             }
             
+            
+            displayRelationshipGroups() {
+                const groupsContainer = document.getElementById('groupsContainer');
+                const relationshipGroups = document.getElementById('relationshipGroups');
+                
+                console.log('DEBUG: displayRelationshipGroups called');
+                
+                // Build relationship groups from data
+                const groups = this.buildRelationshipGroups();
+                
+                // Debug: Log what we found
+                console.log('DEBUG: buildRelationshipGroups returned:', groups.length, 'groups');
+                console.log('DEBUG: groups:', groups);
+                
+                if (groups.length === 0) {
+                    console.log('DEBUG: No groups found, hiding relationship groups section');
+                    relationshipGroups.style.display = 'none';
+                    return;
+                }
+                
+                console.log('DEBUG: Showing relationship groups section with', groups.length, 'groups');
+                console.log('DEBUG: Setting relationshipGroups.style.display to block');
+                relationshipGroups.style.display = 'block';
+                groupsContainer.innerHTML = '';
+                
+                groups.forEach(group => {
+                    const groupElement = this.createGroupElement(group);
+                    groupsContainer.appendChild(groupElement);
+                });
+            }
+            
+            buildRelationshipGroups() {
+                const objects = this.detectionData.objects || [];
+                const categoryGroups = new Map();
+                
+                console.log('DEBUG: buildRelationshipGroups processing', objects.length, 'objects');
+                
+                // Group objects by their semantic categories
+                objects.forEach((obj, index) => {
+                    const parentCategory = obj.parent_category;
+                    const subcategory = obj.subcategory;
+                    const objName = obj.enhanced_name || obj.class_name;
+                    
+                    const shouldGroup = this.shouldCreateGroup(parentCategory, subcategory);
+                    
+                    if (shouldGroup) {
+                        if (!categoryGroups.has(subcategory)) {
+                            const icon = this.getIconForCategory(parentCategory, subcategory);
+                            categoryGroups.set(subcategory, {
+                                name: subcategory,
+                                category: parentCategory,
+                                icon: icon,
+                                objects: []
+                            });
+                        }
+                        categoryGroups.get(subcategory).objects.push(obj);
+                    }
+                });
+                
+                // Filter out groups with less than minimum objects
+                const validGroups = Array.from(categoryGroups.values()).filter(
+                    group => group.objects.length >= this.MIN_OBJECTS_FOR_GROUP
+                );
+                
+                console.log('DEBUG: After filtering, valid groups:', validGroups.length);
+                
+                return validGroups;
+            }
+            
+            shouldCreateGroup(parentCategory, subcategory) {
+                if (!parentCategory || !subcategory) return false;
+                return this.GROUPABLE_CATEGORIES[parentCategory] && 
+                       this.GROUPABLE_CATEGORIES[parentCategory][subcategory];
+            }
+            
+            getIconForCategory(parentCategory, subcategory) {
+                if (this.GROUPABLE_CATEGORIES[parentCategory] && 
+                    this.GROUPABLE_CATEGORIES[parentCategory][subcategory]) {
+                    return this.GROUPABLE_CATEGORIES[parentCategory][subcategory];
+                }
+                return '📦'; // Default icon
+            }
+            
+            createGroupElement(group) {
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'group-section';
+                
+                groupDiv.innerHTML = `
+                    <div class="group-header" onclick="this.parentElement.classList.toggle('expanded')">
+                        <div class="group-title">
+                            <span>${group.icon}</span>
+                            <span>${group.name}</span>
+                            <span class="group-count">${group.objects.length} items</span>
+                        </div>
+                        <div class="group-expand-icon">▼</div>
+                    </div>
+                    <div class="group-content">
+                        <div class="group-objects">
+                            ${group.objects.map(obj => this.createCategoryObjectRow(obj, group)).join('')}
+                        </div>
+                    </div>
+                `;
+                
+                return groupDiv;
+            }
+            
+            createCategoryObjectRow(obj, group) {
+                const enhancedName = obj.enhanced_name || obj.class_name;
+                const sourceClass = obj.name_source || 'yoloe';
+                const category = obj.category || 'Other';
+                const classification = obj.classification || 'Personal';
+                
+                
+                return `
+                    <div class="object-row" data-object-id="${obj.id}">
+                        <div class="thumbnail-cell">
+                            <img class="object-thumbnail" 
+                                 src="data:image/jpeg;base64,${obj.image}" 
+                                 alt="Category object"
+                                 onclick="showFullSize(this.src)">
+                        </div>
+                        
+                        <div class="object-name">
+                            ${enhancedName}
+                            <span class="source-badge ${sourceClass}">
+                                ${sourceClass === 'vision' ? '🧠' : '🎯'}
+                            </span>
+                        </div>
+                        
+                        <div class="object-category">
+                            ${category}
+                        </div>
+                        
+                        <div class="object-classification">
+                            ${classification}
+                        </div>
+                        
+                        <div class="action-cell">
+                            <button class="edit-btn" onclick="editObject(${obj.id})">
+                                Edit
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            
+            
             getCategoryFromClass(className) {
                 // Map YOLOE classes to user-friendly categories
                 const categoryMap = {
@@ -788,6 +1095,40 @@
                 objects.forEach((obj, index) => {
                     obj.originalIndex = index;
                 });
+                
+                // *** FILTER OUT GROUPED OBJECTS ***
+                // Remove objects that are already displayed in groups
+                // Build groups first to determine which objects should be grouped
+                const groupedIds = new Set();
+                const allObjects = this.detectionData.objects || [];
+                const categoryGroups = new Map();
+                
+                // Replicate the grouping logic to find grouped objects
+                allObjects.forEach((obj, index) => {
+                    const parentCategory = obj.parent_category;
+                    const subcategory = obj.subcategory;
+                    
+                    const shouldGroup = this.shouldCreateGroup(parentCategory, subcategory);
+                    
+                    if (shouldGroup) {
+                        if (!categoryGroups.has(subcategory)) {
+                            categoryGroups.set(subcategory, []);
+                        }
+                        categoryGroups.get(subcategory).push(obj);
+                    }
+                });
+                
+                // Mark objects in groups with enough items as grouped
+                Array.from(categoryGroups.values()).forEach(group => {
+                    if (group.length >= this.MIN_OBJECTS_FOR_GROUP) {
+                        group.forEach(obj => {
+                            groupedIds.add(obj.id);
+                        });
+                    }
+                });
+                
+                objects = objects.filter(obj => !groupedIds.has(obj.id));
+                console.log('DEBUG: After removing grouped objects:', objects.length, 'objects remain for individual display');
                 
                 // Apply filter
                 if (this.currentFilter === 'vision') {
