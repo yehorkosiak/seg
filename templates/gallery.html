@@ -989,7 +989,9 @@
                 card.className = `object-card ${obj.processing_status || ''}`;
                 card.dataset.objectId = obj.id;
                 
-                const enhancedName = obj.enhanced_name || obj.class_name;
+                // Remove [#number] prefix from enhanced name
+                const rawName = obj.enhanced_name || obj.class_name;
+                const enhancedName = rawName.replace(/^\[#\d+\]\s*/, '');
                 const sourceClass = obj.name_source || 'yoloe';
                 const category = obj.category || 'Other';
                 const classification = obj.classification || 'Personal';
@@ -1069,7 +1071,8 @@
                 objects.forEach((obj, index) => {
                     const parentCategory = obj.parent_category;
                     const subcategory = obj.subcategory;
-                    const objName = obj.enhanced_name || obj.class_name;
+                    const rawObjName = obj.enhanced_name || obj.class_name;
+                    const objName = rawObjName.replace(/^\[#\d+\]\s*/, '');
                     
                     const shouldGroup = this.shouldCreateGroup(parentCategory, subcategory);
                     
@@ -1135,7 +1138,9 @@
             }
             
             createCategoryObjectCard(obj, group) {
-                const enhancedName = obj.enhanced_name || obj.class_name;
+                // Remove [#number] prefix from enhanced name
+                const rawName = obj.enhanced_name || obj.class_name;
+                const enhancedName = rawName.replace(/^\[#\d+\]\s*/, '');
                 const sourceClass = obj.name_source || 'yoloe';
                 const category = obj.category || 'Other';
                 const classification = obj.classification || 'Personal';
