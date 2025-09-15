@@ -167,6 +167,11 @@ Classification rules:
 - Personal: Items typically owned/used by individuals (phones, computers, artwork, jewelry, sports gear)
 - Structural: Items that belong to/are part of the house (built-in appliances, HVAC, plumbing, lighting, flooring)
 
+IMPORTANT - Handle name variations consistently:
+- Treat singular and plural forms as the same category (e.g., "Kitchen Cabinet" and "Kitchen Cabinets" both = structure → Cabinetry)
+- Ignore minor wording differences for similar objects (e.g., "Cabinet Door", "Kitchen Cabinet", "Kitchen Cabinets" all = structure → Cabinetry)
+- Focus on the core object type, not the exact wording
+
 Choose the most specific subcategory that matches each object. If unsure, use "Other" within the appropriate parent category.
 
 Respond only with the JSON array, no other text."""
@@ -178,7 +183,7 @@ Respond only with the JSON array, no other text."""
             messages=[
                 {"role": "user", "content": prompt}
             ],
-            max_tokens=1000,
+            max_tokens=2000,
             temperature=0.1
         )
         
