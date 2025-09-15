@@ -149,17 +149,33 @@
             max-width: 1400px;
             border-radius: 15px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        
+        .filter-row-primary {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            flex-wrap: wrap;
-            gap: 1rem;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid #e1e4e8;
+        }
+        
+        .filter-row-secondary {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
         
         .filter-group, .sort-group {
             display: flex;
             align-items: center;
             gap: 0.5rem;
+        }
+        
+        .filter-group label {
+            font-weight: 600;
+            color: #586069;
+            margin-right: 0.5rem;
         }
         
         .filter-btn {
@@ -177,14 +193,14 @@
             color: white;
         }
         
-        /* Object Table Layout */
+        /* Card-Based Layout */
         .container {
             max-width: 1400px;
             margin: 0 auto;
             padding: 2rem;
         }
         
-        .objects-table {
+        .objects-container {
             background: white;
             border-radius: 15px;
             overflow: hidden;
@@ -193,48 +209,100 @@
             max-width: 100%;
         }
         
-        .table-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 1.25rem 1.5rem;
+        .objects-grid {
             display: grid;
-            grid-template-columns: 120px 3fr 1.8fr 1.2fr 140px;
-            gap: 2rem;
-            align-items: center;
-            font-weight: 600;
-            font-size: 1rem;
-        }
-        
-        .object-row {
-            display: grid;
-            grid-template-columns: 120px 3fr 1.8fr 1.2fr 140px;
-            gap: 2rem;
-            align-items: center;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
             padding: 1.5rem;
-            border-bottom: 1px solid #e9ecef;
-            transition: background-color 0.2s ease;
-            min-height: 80px;
         }
         
-        .object-row:hover {
-            background-color: #f8f9fa;
+        .object-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border: 1px solid #e1e4e8;
+            text-align: center;
         }
         
-        .object-row:last-child {
-            border-bottom: none;
+        .object-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.12);
         }
         
-        /* Processing States */
-        .object-row.processing {
+        .object-card-image {
+            width: 200px;
+            height: 200px;
+            border-radius: 8px;
+            object-fit: cover;
+            margin: 0 auto 1rem;
+            display: block;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        
+        .object-card-image:hover {
+            transform: scale(1.05);
+        }
+        
+        .object-card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #24292e;
+            margin-bottom: 0.75rem;
+            line-height: 1.4;
+        }
+        
+        .object-card-badges {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .object-card-category {
+            font-size: 0.9rem;
+            color: #586069;
+            margin-bottom: 1rem;
+            padding: 0.25rem 0.75rem;
+            background: #f1f3f4;
+            border-radius: 15px;
+            display: inline-block;
+        }
+        
+        .classification-badge {
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        
+        .classification-personal {
+            background: linear-gradient(135deg, #ff8c00, #ffa500);
+            color: white;
+        }
+        
+        .classification-structural {
+            background: linear-gradient(135deg, #4f8cc9, #5d9bd5);
+            color: white;
+        }
+        
+        /* Processing States for Cards */
+        .object-card.processing {
             background-color: rgba(40, 167, 69, 0.05);
             animation: pulse 2s infinite;
         }
         
-        .object-row.vision-complete {
+        .object-card.vision-complete {
             background-color: rgba(102, 126, 234, 0.05);
         }
         
-        .object-row.error {
+        .object-card.error {
             background-color: rgba(220, 53, 69, 0.05);
         }
         
@@ -244,40 +312,64 @@
             100% { background-color: rgba(40, 167, 69, 0.05); }
         }
         
-        /* Thumbnail and content styling */
-        .object-thumbnail {
-            width: 100px;
-            height: 100px;
-            border-radius: 10px;
+        /* Enhanced card styling and group object styling */
+        .group-objects {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1rem;
+            padding: 1rem;
+        }
+        
+        .group-object-card {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 1rem;
+            border: 1px solid #e1e4e8;
+            transition: background-color 0.2s ease;
+        }
+        
+        .group-object-card:hover {
+            background: #e9ecef;
+        }
+        
+        .group-object-image {
+            width: 80px;
+            height: 80px;
+            border-radius: 6px;
             object-fit: cover;
             cursor: pointer;
             transition: transform 0.2s ease;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.15);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
         
-        .object-thumbnail:hover {
+        .group-object-image:hover {
             transform: scale(1.05);
         }
         
-        .object-name {
+        .group-object-content {
+            flex: 1;
+        }
+        
+        .group-object-title {
             font-weight: 600;
-            color: #2c3e50;
-            font-size: 1.1rem;
-            line-height: 1.4;
-            margin-bottom: 0.25rem;
+            color: #24292e;
+            margin-bottom: 0.5rem;
+            font-size: 1rem;
         }
         
-        
-        .object-category {
-            font-size: 1rem;
-            color: #495057;
-            line-height: 1.3;
+        .group-object-meta {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+            flex-wrap: wrap;
         }
         
-        .object-classification {
-            font-size: 1rem;
-            color: #495057;
-            line-height: 1.3;
+        .group-object-category {
+            font-size: 0.85rem;
+            color: #586069;
         }
         
         
@@ -521,16 +613,19 @@
         }
         
         @media (max-width: 1024px) and (min-width: 769px) {
-            .table-header,
-            .object-row {
-                grid-template-columns: 100px 2.5fr 1.5fr 1fr 120px;
-                gap: 1.5rem;
-                padding: 1.25rem;
+            .objects-grid {
+                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                gap: 1.25rem;
             }
             
-            .object-thumbnail {
-                width: 80px;
-                height: 80px;
+            .object-card-image {
+                width: 180px;
+                height: 180px;
+            }
+            
+            .group-object-image {
+                width: 70px;
+                height: 70px;
             }
             
             .container {
@@ -539,31 +634,42 @@
         }
         
         @media (max-width: 768px) {
-            .table-header,
-            .object-row {
-                grid-template-columns: 70px 1fr 90px;
-                gap: 0.75rem;
-                padding: 1rem 0.75rem;
+            .objects-grid {
+                grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+                gap: 1rem;
+                padding: 1rem;
             }
             
-            .table-header .header-category,
-            .object-row .object-category,
-            .object-row .object-classification {
-                display: none;
+            .object-card {
+                padding: 1rem;
             }
             
-            .object-thumbnail {
+            .object-card-image {
+                width: 150px;
+                height: 150px;
+            }
+            
+            .object-card-title {
+                font-size: 1.1rem;
+            }
+            
+            .group-objects {
+                grid-template-columns: 1fr;
+            }
+            
+            .group-object-image {
                 width: 60px;
                 height: 60px;
             }
             
-            .object-name {
-                font-size: 1rem;
+            .filter-row-primary,
+            .filter-row-secondary {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
             }
             
             .filter-controls {
-                flex-direction: column;
-                align-items: flex-start;
                 padding: 1rem;
             }
             
@@ -612,34 +718,35 @@
     
     <!-- Filter Controls -->
     <div class="filter-controls">
-        <div class="filter-group">
-            <label>Show:</label>
-            <button class="filter-btn active" data-filter="all">All Objects</button>
-            <button class="filter-btn" data-filter="vision">GPT Enhanced</button>
-            <button class="filter-btn" data-filter="yoloe">YOLOE Only</button>
+        <div class="filter-row-primary">
+            <div class="filter-group">
+                <label>Show:</label>
+                <button class="filter-btn active" data-filter="all">All Objects</button>
+                <button class="filter-btn" data-filter="vision">GPT Enhanced</button>
+                <button class="filter-btn" data-filter="yoloe">YOLOE Only</button>
+            </div>
+            <div class="filter-group">
+                <label>Classification:</label>
+                <button class="filter-btn" data-filter="personal">👤 Personal</button>
+                <button class="filter-btn" data-filter="structural">🏠 Structural</button>
+            </div>
         </div>
-        <div class="filter-group">
-            <label>Classification:</label>
-            <button class="filter-btn" data-filter="personal">👤 Personal</button>
-            <button class="filter-btn" data-filter="structural">🏠 Structural</button>
-        </div>
-        <div class="filter-group">
-            <label>Category:</label>
-            <button class="filter-btn" data-filter="appliances">🏠 Appliances</button>
-            <button class="filter-btn" data-filter="electronics">📱 Electronics</button>
-            <button class="filter-btn" data-filter="furniture">🪑 Furniture</button>
-            <button class="filter-btn" data-filter="tools">🔧 Tools</button>
-            <button class="filter-btn" data-filter="vehicles">🚗 Vehicles</button>
-        </div>
-        <div class="sort-group">
-            <label>Sort by:</label>
-            <select id="sortSelect">
-                <option value="name">Name</option>
-                <option value="category">Category</option>
-                <option value="classification">Classification</option>
-                <option value="size">Size</option>
-                <option value="processing_order">Processing Order</option>
-            </select>
+        <div class="filter-row-secondary">
+            <div class="filter-group">
+                <label>Category:</label>
+                <button class="filter-btn" data-filter="appliances">🏠 Appliances</button>
+                <button class="filter-btn" data-filter="tools">🔧 Tools</button>
+                <button class="filter-btn" data-filter="furniture">🪑 Furniture</button>
+            </div>
+            <div class="sort-group">
+                <label>Sort by:</label>
+                <select id="sortSelect">
+                    <option value="name">Name</option>
+                    <option value="category">Category</option>
+                    <option value="classification">Classification</option>
+                    <option value="processing_order">Processing Order</option>
+                </select>
+            </div>
         </div>
     </div>
     
@@ -655,15 +762,8 @@
         
         <h2 style="color: #333; margin-bottom: 1rem;">Detected Objects</h2>
         
-        <div id="objectsTable" class="objects-table">
-            <div class="table-header">
-                <div>Image</div>
-                <div>Name</div>
-                <div class="header-category">Category</div>
-                <div>Classification</div>
-                <div>Action</div>
-            </div>
-            <div id="objectsTableBody">
+        <div id="objectsContainer" class="objects-container">
+            <div id="objectsTableBody" class="objects-grid">
                 <div class="loading">
                     <div class="spinner"></div>
                     <p>Loading detected objects...</p>
@@ -846,66 +946,59 @@
             // displaySceneContext() method removed for simplified prompting approach
             
             displayObjects() {
-                const tableBody = document.getElementById('objectsTableBody');
+                const container = document.getElementById('objectsTableBody');
                 const objects = this.getFilteredAndSortedObjects();
                 
-                tableBody.innerHTML = '';
+                container.innerHTML = '';
                 
                 objects.forEach((obj, index) => {
-                    const row = this.createObjectRow(obj, obj.originalIndex + 1);
-                    tableBody.appendChild(row);
+                    const card = this.createObjectCard(obj, obj.originalIndex + 1);
+                    container.appendChild(card);
                 });
             }
             
-            createObjectRow(obj, number) {
-                const row = document.createElement('div');
-                row.className = `object-row ${obj.processing_status || ''}`;
-                row.dataset.objectId = obj.id;
+            createObjectCard(obj, number) {
+                const card = document.createElement('div');
+                card.className = `object-card ${obj.processing_status || ''}`;
+                card.dataset.objectId = obj.id;
                 
                 const enhancedName = obj.enhanced_name || obj.class_name;
                 const sourceClass = obj.name_source || 'yoloe';
-                
-                // Use category and classification from backend
                 const category = obj.category || 'Other';
                 const classification = obj.classification || 'Personal';
                 
-                row.innerHTML = `
-                    <div class="thumbnail-cell">
-                        ${obj.processing_status === 'processing' ? `
-                            <div class="processing-indicator">
-                                <div class="spinner"></div>
-                            </div>
-                        ` : `
-                            <img class="object-thumbnail" 
-                                 src="data:image/jpeg;base64,${obj.image}" 
-                                 alt="Object ${number}"
-                                 onclick="showFullSize(this.src)">
-                        `}
-                    </div>
-                    
-                    <div class="object-name">
-                        ${enhancedName}
-                        <span class="source-badge ${sourceClass}">
-                            ${sourceClass === 'vision' ? '🧠' : '🎯'}
-                        </span>
-                    </div>
-                    
-                    <div class="object-category">
-                        ${category}
-                    </div>
-                    
-                    <div class="object-classification">
-                        ${classification}
-                    </div>
-                    
-                    <div class="action-cell">
-                        <button class="edit-btn" onclick="editObject(${obj.id})">
+                card.innerHTML = `
+                    ${obj.processing_status === 'processing' ? `
+                        <div class="processing-indicator" style="text-align: center; padding: 2rem;">
+                            <div class="spinner"></div>
+                            <p>Processing...</p>
+                        </div>
+                    ` : `
+                        <img class="object-card-image" 
+                             src="data:image/jpeg;base64,${obj.image}" 
+                             alt="Object ${number}"
+                             onclick="showFullSize(this.src)">
+                        
+                        <div class="object-card-title">[#${number}] ${enhancedName}</div>
+                        
+                        <div class="object-card-badges">
+                            <span class="classification-badge classification-${classification.toLowerCase()}">
+                                ${classification === 'Personal' ? '👤' : '🏠'} ${classification}
+                            </span>
+                            <span class="source-badge ${sourceClass}">
+                                ${sourceClass === 'vision' ? '🧠' : '🎯'}
+                            </span>
+                        </div>
+                        
+                        <div class="object-card-category">${category}</div>
+                        
+                        <button class="edit-btn" onclick="editObject(${obj.id})" style="width: 100%; margin-top: 0.5rem;">
                             Edit
                         </button>
-                    </div>
+                    `}
                 `;
                 
-                return row;
+                return card;
             }
             
             
@@ -1006,7 +1099,7 @@
                     </div>
                     <div class="group-content">
                         <div class="group-objects">
-                            ${group.objects.map(obj => this.createCategoryObjectRow(obj, group)).join('')}
+                            ${group.objects.map(obj => this.createCategoryObjectCard(obj, group)).join('')}
                         </div>
                     </div>
                 `;
@@ -1014,42 +1107,33 @@
                 return groupDiv;
             }
             
-            createCategoryObjectRow(obj, group) {
+            createCategoryObjectCard(obj, group) {
                 const enhancedName = obj.enhanced_name || obj.class_name;
                 const sourceClass = obj.name_source || 'yoloe';
                 const category = obj.category || 'Other';
                 const classification = obj.classification || 'Personal';
                 
-                
                 return `
-                    <div class="object-row" data-object-id="${obj.id}">
-                        <div class="thumbnail-cell">
-                            <img class="object-thumbnail" 
-                                 src="data:image/jpeg;base64,${obj.image}" 
-                                 alt="Category object"
-                                 onclick="showFullSize(this.src)">
+                    <div class="group-object-card" data-object-id="${obj.id}">
+                        <img class="group-object-image" 
+                             src="data:image/jpeg;base64,${obj.image}" 
+                             alt="Category object"
+                             onclick="showFullSize(this.src)">
+                        
+                        <div class="group-object-content">
+                            <div class="group-object-title">[#${obj.id}] ${enhancedName}</div>
+                            <div class="group-object-meta">
+                                <span class="classification-badge classification-${classification.toLowerCase()}">
+                                    ${classification === 'Personal' ? '👤' : '🏠'} ${classification}
+                                </span>
+                                <span class="source-badge ${sourceClass}">
+                                    ${sourceClass === 'vision' ? '🧠' : '🎯'}
+                                </span>
+                            </div>
+                            <div class="group-object-category">${category}</div>
                         </div>
                         
-                        <div class="object-name">
-                            ${enhancedName}
-                            <span class="source-badge ${sourceClass}">
-                                ${sourceClass === 'vision' ? '🧠' : '🎯'}
-                            </span>
-                        </div>
-                        
-                        <div class="object-category">
-                            ${category}
-                        </div>
-                        
-                        <div class="object-classification">
-                            ${classification}
-                        </div>
-                        
-                        <div class="action-cell">
-                            <button class="edit-btn" onclick="editObject(${obj.id})">
-                                Edit
-                            </button>
-                        </div>
+                        <button class="edit-btn" onclick="editObject(${obj.id})">Edit</button>
                     </div>
                 `;
             }
