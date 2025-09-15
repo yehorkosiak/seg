@@ -979,7 +979,7 @@
                              alt="Object ${number}"
                              onclick="showFullSize(this.src)">
                         
-                        <div class="object-card-title">[#${number}] ${enhancedName}</div>
+                        <div class="object-card-title">${enhancedName}</div>
                         
                         <div class="object-card-badges">
                             <span class="classification-badge classification-${classification.toLowerCase()}">
@@ -1121,7 +1121,7 @@
                              onclick="showFullSize(this.src)">
                         
                         <div class="group-object-content">
-                            <div class="group-object-title">[#${obj.id}] ${enhancedName}</div>
+                            <div class="group-object-title">${enhancedName}</div>
                             <div class="group-object-meta">
                                 <span class="classification-badge classification-${classification.toLowerCase()}">
                                     ${classification === 'Personal' ? '👤' : '🏠'} ${classification}
